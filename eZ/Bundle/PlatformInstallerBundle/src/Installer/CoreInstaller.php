@@ -11,6 +11,7 @@ namespace EzSystems\PlatformInstallerBundle\Installer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Platforms\SqlitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use EzSystems\DoctrineSchema\API\Builder\SchemaBuilder;
@@ -76,15 +77,25 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         $progressBar = new ProgressBar($this->output);
         $progressBar->start($queriesCount);
 
+        // MySQL and MariaDB commit implicitly on every DDL statement, so a transaction around the schema
+        // is gone after the first CREATE TABLE, and from PHP 8.0 on PDO throws "There is no active
+        // transaction" on the commit. Only platforms with transactional DDL get one.
+        $transactional = !$databasePlatform instanceof MySqlPlatform;
         try {
-            $this->db->beginTransaction();
+            if ($transactional) {
+                $this->db->beginTransaction();
+            }
             foreach ($queries as $query) {
                 $this->db->exec($query);
                 $progressBar->advance(1);
             }
-            $this->db->commit();
+            if ($transactional) {
+                $this->db->commit();
+            }
         } catch (DBALException $e) {
-            $this->db->rollBack();
+            if ($transactional && $this->db->isTransactionActive()) {
+                $this->db->rollBack();
+            }
             throw $e;
         }
 
