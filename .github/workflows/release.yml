@@ -8,6 +8,7 @@ on:
 
 jobs:  
   release:
+    if: github.repository_owner == 'ibexa'
     runs-on: ubuntu-latest
 
     steps:
