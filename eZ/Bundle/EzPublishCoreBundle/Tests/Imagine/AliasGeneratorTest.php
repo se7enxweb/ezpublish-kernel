@@ -67,7 +67,7 @@ class AliasGeneratorTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject|\eZ\Bundle\EzPublishCoreBundle\Imagine\VariationPathGenerator */
     private $variationPathGenerator;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->dataLoader = $this->createMock(LoaderInterface::class);

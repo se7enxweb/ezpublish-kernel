@@ -31,7 +31,7 @@ class EzPublishCoreExtensionTest extends AbstractExtensionTestCase
      */
     private static $richTextDefaultSettings;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->extension = new EzPublishCoreExtension();
         $this->siteaccessConfig = [

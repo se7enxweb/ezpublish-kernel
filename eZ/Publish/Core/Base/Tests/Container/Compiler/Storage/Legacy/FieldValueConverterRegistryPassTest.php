@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class FieldValueConverterRegistryPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.persistence.legacy.field_value_converter.registry', new Definition());

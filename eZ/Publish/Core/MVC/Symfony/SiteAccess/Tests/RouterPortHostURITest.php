@@ -18,7 +18,7 @@ class RouterPortHostURITest extends TestCase
     /** @var \eZ\Publish\Core\MVC\Symfony\SiteAccess\MatcherBuilder */
     private $matcherBuilder;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcherBuilder = new MatcherBuilder();

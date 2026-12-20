@@ -16,7 +16,7 @@ class MapperTest extends TestCase
     /** @var \eZ\Publish\Core\Persistence\Legacy\URL\Mapper */
     private $mapper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->mapper = new Mapper();

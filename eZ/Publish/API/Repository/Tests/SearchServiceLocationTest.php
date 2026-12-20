@@ -30,7 +30,7 @@ class SearchServiceLocationTest extends BaseTest
 
     use Common\FacetedSearchProvider;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $setupFactory = $this->getSetupFactory();
         if ($setupFactory instanceof LegacyElasticsearch) {

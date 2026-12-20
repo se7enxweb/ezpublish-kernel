@@ -15,7 +15,7 @@ class BlockTest extends TestCase
     /** @var \eZ\Publish\Core\MVC\Symfony\Matcher\Block\MatcherInterface */
     private $matcher;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcher = new BlockIdMatcher();

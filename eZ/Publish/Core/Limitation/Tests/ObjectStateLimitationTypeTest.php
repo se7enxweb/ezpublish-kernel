@@ -35,7 +35,7 @@ class ObjectStateLimitationTypeTest extends Base
     /**
      * Setup Handler mock.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -67,7 +67,7 @@ class ObjectStateLimitationTypeTest extends Base
     /**
      * Tear down Handler mock.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         unset($this->objectStateHandlerMock);
 

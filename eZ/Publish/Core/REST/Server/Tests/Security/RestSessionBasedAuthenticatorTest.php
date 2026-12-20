@@ -51,7 +51,7 @@ class RestSessionBasedAuthenticatorTest extends TestCase
     /** @var \eZ\Publish\Core\REST\Server\Security\RestAuthenticator */
     private $authenticator;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->tokenStorage = $this->createMock(TokenStorageInterface::class);

@@ -16,7 +16,7 @@ class DepthTest extends BaseTest
     /** @var \eZ\Publish\Core\MVC\Symfony\Matcher\ContentBased\Depth */
     private $matcher;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcher = new DepthMatcher();

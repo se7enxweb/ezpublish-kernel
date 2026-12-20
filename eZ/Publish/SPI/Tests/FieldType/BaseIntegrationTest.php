@@ -206,7 +206,7 @@ abstract class BaseIntegrationTest extends TestCase
      * time, which is not required to spent, since we are only reading from the
      * database anyways.
      */
-    public function setUp()
+    public function setUp(): void
     {
         if (!self::$setUp) {
             self::$container = $this->getContainer();
@@ -522,10 +522,11 @@ abstract class BaseIntegrationTest extends TestCase
 
     /**
      * @depends testUpdateField
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
      */
     public function testDeleteField($content)
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $handler = $this->getCustomHandler();
         $contentHandler = $handler->contentHandler();
 

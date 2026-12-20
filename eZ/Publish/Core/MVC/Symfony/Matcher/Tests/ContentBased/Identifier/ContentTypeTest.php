@@ -17,7 +17,7 @@ class ContentTypeTest extends BaseTest
     /** @var \eZ\Publish\Core\MVC\Symfony\Matcher\ContentBased\Identifier\ContentType */
     private $matcher;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcher = new ContentTypeIdentifierMatcher();

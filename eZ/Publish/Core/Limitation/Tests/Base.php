@@ -52,7 +52,7 @@ abstract class Base extends TestCase
     /**
      * unset properties.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         if ($this->persistenceHandlerMock !== null) {
             unset($this->persistenceHandlerMock);

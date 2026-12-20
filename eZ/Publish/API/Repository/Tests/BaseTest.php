@@ -46,7 +46,7 @@ abstract class BaseTest extends TestCase
     /** @var \eZ\Publish\API\Repository\Repository */
     private $repository;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 
@@ -79,7 +79,7 @@ abstract class BaseTest extends TestCase
     /**
      * Resets the temporary used repository between each test run.
      */
-    protected function tearDown()
+    protected function tearDown(): void
     {
         $this->repository = null;
         parent::tearDown();

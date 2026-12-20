@@ -18,7 +18,7 @@ class AliasCleanerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $resolver;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->resolver = $this->createMock(ResolverInterface::class);

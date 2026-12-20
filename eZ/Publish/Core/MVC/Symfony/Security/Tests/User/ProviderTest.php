@@ -32,7 +32,7 @@ class ProviderTest extends TestCase
     /** @var \eZ\Publish\Core\MVC\Symfony\Security\User\Provider */
     private $userProvider;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->userService = $this->createMock(UserService::class);

@@ -21,7 +21,7 @@ class CompoundAndTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $matcherBuilder;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcherBuilder = $this->createMock(MatcherBuilderInterface::class);

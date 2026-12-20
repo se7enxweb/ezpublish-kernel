@@ -21,7 +21,7 @@ class APIFieldTypeTest extends TestCase
     /** @var FieldType */
     private $fieldType;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->innerFieldType = $this->createMock(SPIFieldType::class);

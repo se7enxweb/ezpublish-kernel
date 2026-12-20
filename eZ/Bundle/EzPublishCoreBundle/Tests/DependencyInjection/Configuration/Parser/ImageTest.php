@@ -14,7 +14,7 @@ class ImageTest extends AbstractParserTestCase
 {
     private $config;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

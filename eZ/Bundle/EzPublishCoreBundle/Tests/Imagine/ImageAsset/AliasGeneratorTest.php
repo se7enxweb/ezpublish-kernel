@@ -33,7 +33,7 @@ class AliasGeneratorTest extends TestCase
     /** @var \eZ\Publish\Core\FieldType\ImageAsset\AssetMapper|\PHPUnit_Framework_MockObject_MockObject */
     private $assetMapper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->innerAliasGenerator = $this->createMock(VariationHandler::class);
         $this->contentService = $this->createMock(ContentService::class);

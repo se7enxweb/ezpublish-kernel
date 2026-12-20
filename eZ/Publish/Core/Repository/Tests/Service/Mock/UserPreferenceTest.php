@@ -27,7 +27,7 @@ class UserPreferenceTest extends BaseServiceMockTest
     /** @var \eZ\Publish\SPI\Persistence\UserPreference\Handler|\PHPUnit\Framework\MockObject\MockObject */
     private $userSPIPreferenceHandler;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->userSPIPreferenceHandler = $this->getPersistenceMockHandler('UserPreference\\Handler');

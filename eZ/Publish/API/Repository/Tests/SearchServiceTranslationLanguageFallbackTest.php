@@ -31,7 +31,7 @@ class SearchServiceTranslationLanguageFallbackTest extends BaseTest
     const SETUP_SINGLE = 'single';
     const SETUP_CLOUD = 'cloud';
 
-    public function setUp()
+    public function setUp(): void
     {
         $setupFactory = $this->getSetupFactory();
 

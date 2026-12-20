@@ -19,7 +19,7 @@ abstract class TestCase extends BaseTestCase
     /** @var \eZ\Publish\Core\Persistence\Doctrine\ConnectionHandler */
     protected $handler;
 
-    public function setUp()
+    public function setUp(): void
     {
         $dsn = getenv('DATABASE');
 

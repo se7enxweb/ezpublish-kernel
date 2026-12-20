@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class SignalSlotPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.signalslot.signal_dispatcher', new Definition());

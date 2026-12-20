@@ -32,7 +32,7 @@ class SiteAccessListenerTest extends TestCase
     /** @var \eZ\Bundle\EzPublishCoreBundle\EventListener\SiteAccessListener */
     private $listener;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->container = $this->createMock(ContainerInterface::class);

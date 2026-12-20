@@ -22,7 +22,7 @@ class LocationParamConverterTest extends AbstractParamConverterTest
 
     private $locationServiceMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->locationServiceMock = $this->createMock(LocationService::class);
 

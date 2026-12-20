@@ -36,7 +36,7 @@ class RepositoryAuthenticationProviderTest extends TestCase
     /** @var \Psr\Log\LoggerInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $logger;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->encoderFactory = $this->createMock(EncoderFactoryInterface::class);

@@ -22,7 +22,7 @@ abstract class ConfigurationFactoryTest extends AbstractContainerBuilderTestCase
     /** @var \eZ\Bundle\EzPublishIOBundle\DependencyInjection\ConfigurationFactory */
     protected $factory;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

@@ -24,7 +24,7 @@ class SudoMainLocationLoaderTest extends TestCase
     /** @var \eZ\Publish\Core\Helper\ContentInfoLocationLoader\SudoMainLocationLoader */
     private $loader;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->loader = new SudoMainLocationLoader($this->getRepositoryMock());
     }

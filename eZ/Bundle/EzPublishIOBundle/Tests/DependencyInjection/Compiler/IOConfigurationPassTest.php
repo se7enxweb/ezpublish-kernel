@@ -22,7 +22,7 @@ class IOConfigurationPassTest extends AbstractCompilerPassTestCase
     /** @var ConfigurationFactory|MockObject */
     protected $binarydataConfigurationFactoryMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->container->setParameter('ez_io.metadata_handlers', []);

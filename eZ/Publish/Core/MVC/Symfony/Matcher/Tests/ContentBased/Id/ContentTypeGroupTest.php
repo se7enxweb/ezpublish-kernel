@@ -18,7 +18,7 @@ class ContentTypeGroupTest extends BaseTest
     /** @var \eZ\Publish\Core\MVC\Symfony\Matcher\ContentBased\Id\ContentTypeGroup */
     private $matcher;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->matcher = new ContentTypeGroupIdMatcher();

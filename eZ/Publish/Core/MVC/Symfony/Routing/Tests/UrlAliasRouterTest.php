@@ -49,7 +49,7 @@ class UrlAliasRouterTest extends TestCase
     /** @var UrlAliasRouter */
     protected $router;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $repositoryClass = Repository::class;

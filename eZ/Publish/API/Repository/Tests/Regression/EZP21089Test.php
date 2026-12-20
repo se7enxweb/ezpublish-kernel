@@ -24,7 +24,7 @@ class EZP21089Test extends BaseTest
     /** @var \eZ\Publish\Core\Repository\Values\ContentType\ContentType */
     private $contentType;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

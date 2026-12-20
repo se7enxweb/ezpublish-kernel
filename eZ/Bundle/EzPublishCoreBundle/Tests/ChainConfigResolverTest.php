@@ -16,7 +16,7 @@ class ChainConfigResolverTest extends TestCase
     /** @var \eZ\Bundle\EzPublishCoreBundle\DependencyInjection\Configuration\ChainConfigResolver */
     private $chainResolver;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->chainResolver = new ChainConfigResolver();
     }

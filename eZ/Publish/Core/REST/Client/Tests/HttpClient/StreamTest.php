@@ -21,7 +21,7 @@ class StreamTest extends TestCase
     /**
      * Sets up the testing environment.
      */
-    public function setUp()
+    public function setUp(): void
     {
         $this->client = new Stream('http://localhost:8042');
 

@@ -28,7 +28,7 @@ class UrlWildcardTest extends BaseServiceMockTest
     /** @var \eZ\Publish\SPI\Persistence\Content\UrlWildcard\Handler|\PHPUnit\Framework\MockObject\MockObject */
     private $urlWildcardHandler;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->urlWildcardHandler = $this->getPersistenceMockHandler('Content\\UrlWildcard\\Handler');

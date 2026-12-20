@@ -39,7 +39,7 @@ class ConsoleCommandListenerTest extends TestCase
     /** @var TestOutput */
     private $testOutput;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->siteAccess = new SiteAccess();
