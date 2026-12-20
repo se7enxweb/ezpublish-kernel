@@ -9,4 +9,5 @@ on:
 
 jobs:
   test-base-branch:
+    if: github.repository_owner == 'ezsystems' || github.repository_owner == 'ibexa'
     uses: ibexa/gh-workflows/.github/workflows/pr-check.yml@main
