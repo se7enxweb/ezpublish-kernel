@@ -29,7 +29,7 @@ class DefaultRouterTest extends TestCase
     /** @var \Symfony\Component\Routing\RequestContext */
     protected $requestContext;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->container = $this->createMock(ContainerInterface::class);

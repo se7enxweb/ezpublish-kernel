@@ -19,7 +19,7 @@ class SwirlFilterLoaderTest extends TestCase
     /** @var SwirlFilterLoader */
     private $loader;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->filter = $this->createMock(FilterInterface::class);

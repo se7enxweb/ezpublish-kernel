@@ -29,7 +29,7 @@ class BackgroundIndexingTerminateListenerTest extends TestCase
     /** @var \eZ\Publish\SPI\Search\Handler|\PHPUnit\Framework\MockObject\MockObject */
     protected $searchMock;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->persistenceMock = $this->createMock(PersistenceHandler::class);
@@ -40,7 +40,7 @@ class BackgroundIndexingTerminateListenerTest extends TestCase
         );
     }
 
-    protected function tearDown()
+    protected function tearDown(): void
     {
         unset($this->persistenceMock, $this->searchMock, $this->listener);
         parent::tearDown();

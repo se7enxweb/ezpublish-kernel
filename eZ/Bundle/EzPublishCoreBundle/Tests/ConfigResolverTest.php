@@ -19,7 +19,7 @@ class ConfigResolverTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $containerMock;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->siteAccess = new SiteAccess('test');

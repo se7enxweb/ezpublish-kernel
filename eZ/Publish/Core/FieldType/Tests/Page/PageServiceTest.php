@@ -40,7 +40,7 @@ class PageServiceTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject|\eZ\Publish\API\Repository\ContentService */
     protected $contentService;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->zoneDefinition = $this->getZoneDefinition();

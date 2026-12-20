@@ -31,7 +31,7 @@ class TimeTest extends TestCase
     /** @var int */
     protected $time;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->converter = new TimeConverter();

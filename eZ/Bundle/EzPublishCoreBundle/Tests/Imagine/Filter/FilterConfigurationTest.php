@@ -18,7 +18,7 @@ class FilterConfigurationTest extends TestCase
     /** @var FilterConfiguration */
     private $filterConfiguration;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->configResolver = $this->createMock(ConfigResolverInterface::class);

@@ -24,7 +24,7 @@ class SelectionTest extends TestCase
     /** @var \eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\Converter\SelectionConverter */
     protected $converter;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $languageServiceMock = $this->createMock(LanguageService::class);

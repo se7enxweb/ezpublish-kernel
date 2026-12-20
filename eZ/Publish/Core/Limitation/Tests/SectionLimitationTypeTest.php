@@ -35,7 +35,7 @@ class SectionLimitationTypeTest extends Base
     /**
      * Setup Location Handler mock.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->sectionHandlerMock = $this->createMock(SPISectionHandler::class);
@@ -44,7 +44,7 @@ class SectionLimitationTypeTest extends Base
     /**
      * Tear down Location Handler mock.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         unset($this->sectionHandlerMock);
         parent::tearDown();

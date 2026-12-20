@@ -23,7 +23,7 @@ class CountryTest extends TestCase
     /** @var \eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\Converter\CountryConverter */
     protected $converter;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->converter = new CountryConverter();

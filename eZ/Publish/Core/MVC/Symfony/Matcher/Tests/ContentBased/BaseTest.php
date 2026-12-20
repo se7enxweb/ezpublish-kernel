@@ -22,7 +22,7 @@ abstract class BaseTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     protected $repositoryMock;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->repositoryMock = $this->getRepositoryMock();

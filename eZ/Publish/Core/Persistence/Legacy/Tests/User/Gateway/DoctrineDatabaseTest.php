@@ -24,7 +24,7 @@ class DoctrineDatabaseTest extends TestCase
     /**
      * Inserts DB fixture.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

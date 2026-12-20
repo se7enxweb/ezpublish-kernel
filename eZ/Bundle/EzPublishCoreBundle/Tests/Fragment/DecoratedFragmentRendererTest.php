@@ -18,7 +18,7 @@ class DecoratedFragmentRendererTest extends FragmentRendererBaseTest
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     protected $innerRenderer;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->innerRenderer = $this->createMock(FragmentRendererInterface::class);

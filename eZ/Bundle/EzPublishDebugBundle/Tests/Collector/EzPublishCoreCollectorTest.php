@@ -18,7 +18,7 @@ class EzPublishCoreCollectorTest extends TestCase
     /** @var EzPublishCoreCollector */
     private $mainCollector;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->mainCollector = new EzPublishCoreCollector();

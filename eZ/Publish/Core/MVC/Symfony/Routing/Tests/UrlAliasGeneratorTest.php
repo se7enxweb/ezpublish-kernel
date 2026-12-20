@@ -51,7 +51,7 @@ class UrlAliasGeneratorTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $configResolver;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->router = $this->createMock(RouterInterface::class);

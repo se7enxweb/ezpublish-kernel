@@ -27,7 +27,7 @@ class HandlerTest extends TestCase
     /** @var \eZ\Publish\Core\Persistence\Legacy\URL\Handler */
     private $handler;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->gateway = $this->createMock(Gateway::class);

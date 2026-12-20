@@ -21,7 +21,7 @@ class LocationSearchHitAdapterTest extends TestCase
     /** @var \eZ\Publish\API\Repository\SearchService|\PHPUnit\Framework\MockObject\MockObject */
     protected $searchService;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->searchService = $this->createMock(SearchService::class);

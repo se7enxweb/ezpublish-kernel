@@ -33,7 +33,7 @@ class UserLanguagePreferenceProviderTest extends TestCase
     /** @var \eZ\Publish\API\Repository\UserPreferenceService */
     private $userPreferenceServiceMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->requestStackMock = $this->createMock(RequestStack::class);
 

@@ -26,7 +26,7 @@ class ControllerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     protected $containerMock;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->templateEngineMock = $this->createMock(EngineInterface::class);
         $this->containerMock = $this->createMock(ContainerInterface::class);

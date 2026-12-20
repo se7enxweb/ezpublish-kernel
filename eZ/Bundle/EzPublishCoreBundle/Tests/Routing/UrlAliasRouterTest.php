@@ -25,7 +25,7 @@ class UrlAliasRouterTest extends BaseUrlAliasRouterTest
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $configResolver;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->configResolver = $this->createMock(ConfigResolverInterface::class);
         $this->configResolver

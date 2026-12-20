@@ -28,7 +28,7 @@ class BinaryLoaderTest extends TestCase
     /** @var BinaryLoader */
     private $binaryLoader;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->ioService = $this->createMock(IOServiceInterface::class);

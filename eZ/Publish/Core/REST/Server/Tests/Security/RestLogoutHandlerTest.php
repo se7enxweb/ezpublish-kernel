@@ -23,7 +23,7 @@ class RestLogoutHandlerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $session;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->configResolver = $this->createMock(ConfigResolverInterface::class);

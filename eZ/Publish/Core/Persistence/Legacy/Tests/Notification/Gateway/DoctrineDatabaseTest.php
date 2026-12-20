@@ -26,7 +26,7 @@ class DoctrineDatabaseTest extends TestCase
         'data' => null,
     ];
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

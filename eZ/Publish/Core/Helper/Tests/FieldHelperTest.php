@@ -33,7 +33,7 @@ class FieldHelperTest extends TestCase
     /** @var \eZ\Publish\Core\Helper\TranslationHelper|\PHPUnit\Framework\MockObject\MockObject */
     private $translationHelper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->fieldTypeServiceMock = $this->createMock(FieldTypeService::class);

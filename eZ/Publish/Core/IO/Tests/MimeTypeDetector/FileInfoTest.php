@@ -14,7 +14,7 @@ class FileInfoTest extends TestCase
     /** @var MimeTypeDetector */
     protected $mimeTypeDetector;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->mimeTypeDetector = new MimeTypeDetector();
     }

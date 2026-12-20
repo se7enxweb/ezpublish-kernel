@@ -36,7 +36,7 @@ class SubtreeLimitationTypeTest extends Base
     /**
      * Setup Location Handler mock.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->locationHandlerMock = $this->createMock(SPILocationHandler::class);
@@ -45,7 +45,7 @@ class SubtreeLimitationTypeTest extends Base
     /**
      * Tear down Location Handler mock.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         unset($this->locationHandlerMock);
         parent::tearDown();

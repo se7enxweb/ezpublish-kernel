@@ -27,7 +27,7 @@ class ContentPreviewHelperTest extends TestCase
     /** @var \eZ\Publish\Core\Helper\ContentPreviewHelper */
     private $previewHelper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);

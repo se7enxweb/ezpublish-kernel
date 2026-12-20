@@ -30,7 +30,7 @@ class NewObjectStateLimitationTypeTest extends Base
     /**
      * Setup Handler mock.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->objectStateHandlerMock = $this->createMock(SPIHandler::class);
@@ -39,7 +39,7 @@ class NewObjectStateLimitationTypeTest extends Base
     /**
      * Tear down Handler mock.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         unset($this->objectStateHandlerMock);
         parent::tearDown();

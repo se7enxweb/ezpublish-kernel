@@ -33,7 +33,7 @@ class LegacyTest extends TestCase
      */
     protected $draftIoServiceMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->publishedIoServiceMock = $this->createMock(IOServiceInterface::class);
         $this->draftIoServiceMock = $this->createMock(IOServiceInterface::class);

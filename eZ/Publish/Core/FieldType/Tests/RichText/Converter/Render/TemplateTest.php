@@ -20,7 +20,7 @@ class TemplateTest extends TestCase
     /** @var \eZ\Publish\Core\FieldType\RichText\Converter|\PHPUnit\Framework\MockObject\MockObject */
     protected $converterMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->rendererMock = $this->getRendererMock();
         $this->converterMock = $this->getConverterMock();

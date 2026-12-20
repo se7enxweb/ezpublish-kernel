@@ -19,7 +19,7 @@ class NotificationRendererPassTest extends AbstractCompilerPassTestCase
     const NOTIFICATION_RENDERER_ID = 'notification.renderer.id';
     const NOTIFICATION_ALIAS = 'example';
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

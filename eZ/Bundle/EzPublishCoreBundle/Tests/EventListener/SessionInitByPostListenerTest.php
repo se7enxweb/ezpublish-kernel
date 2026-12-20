@@ -23,7 +23,7 @@ class SessionInitByPostListenerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $session;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->session = $this->createMock(SessionInterface::class);
