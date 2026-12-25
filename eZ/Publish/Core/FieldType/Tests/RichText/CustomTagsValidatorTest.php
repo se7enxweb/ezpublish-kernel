@@ -21,7 +21,7 @@ class CustomTagsValidatorTest extends TestCase
     /** @var \eZ\Publish\Core\FieldType\RichText\CustomTagsValidator */
     private $validator;
 
-    public function setUp()
+    public function setUp(): void
     {
         // reuse Custom Tags configuration from common test settings
         $commonSettings = Yaml::parseFile(__DIR__ . '/../../../settings/tests/common.yml');

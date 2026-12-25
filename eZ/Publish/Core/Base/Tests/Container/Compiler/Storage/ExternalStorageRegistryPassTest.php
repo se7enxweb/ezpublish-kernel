@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class ExternalStorageRegistryPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.persistence.external_storage_registry.factory', new Definition());

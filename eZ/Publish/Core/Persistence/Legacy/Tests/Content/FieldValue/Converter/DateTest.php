@@ -31,7 +31,7 @@ class DateTest extends TestCase
     /** @var \DateTime */
     protected $date;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->converter = new DateConverter();

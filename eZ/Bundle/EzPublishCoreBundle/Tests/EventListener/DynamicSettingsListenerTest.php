@@ -26,7 +26,7 @@ class DynamicSettingsListenerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $expressionLanguage;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->container = $this->createMock(ContainerInterface::class);

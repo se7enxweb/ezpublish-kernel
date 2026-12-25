@@ -20,7 +20,7 @@ class ISBNTest extends TestCase
     /** @var \eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\Converter\ISBNConverter */
     protected $converter;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->converter = new ISBNConverter();
     }

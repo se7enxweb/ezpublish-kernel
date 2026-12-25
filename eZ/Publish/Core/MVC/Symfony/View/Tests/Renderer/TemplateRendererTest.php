@@ -25,7 +25,7 @@ class TemplateRendererTest extends TestCase
     /** @var \Symfony\Component\EventDispatcher\EventDispatcherInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $eventDispatcherMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->templateEngineMock = $this->createMock(EngineInterface::class);
         $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);

@@ -16,7 +16,7 @@ class ContentTypeTest extends TestCase
 {
     protected $contentTypeServiceMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->contentTypeServiceMock = $this->createMock(ContentTypeService::class);
     }

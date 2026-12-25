@@ -42,7 +42,7 @@ class RequestEventListenerTest extends TestCase
     /** @var HttpKernelInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $httpKernel;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

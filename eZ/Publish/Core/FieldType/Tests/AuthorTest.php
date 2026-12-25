@@ -22,7 +22,7 @@ class AuthorTest extends FieldTypeTest
     /** @var \eZ\Publish\Core\FieldType\Author\Author[] */
     private $authors;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->authors = [
@@ -404,7 +404,7 @@ class AuthorTest extends FieldTypeTest
         ];
     }
 
-    protected function tearDown()
+    protected function tearDown(): void
     {
         unset($this->authors);
         parent::tearDown();

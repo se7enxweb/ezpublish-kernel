@@ -43,7 +43,7 @@ class ExceptionListenerTest extends TestCase
     /** @var ExceptionListener */
     private $listener;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->translator = $this->createMock(TranslatorInterface::class);

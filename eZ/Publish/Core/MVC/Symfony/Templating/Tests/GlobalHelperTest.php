@@ -39,7 +39,7 @@ class GlobalHelperTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     protected $translationHelper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

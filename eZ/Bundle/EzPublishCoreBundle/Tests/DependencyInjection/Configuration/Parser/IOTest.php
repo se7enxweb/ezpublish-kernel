@@ -15,7 +15,7 @@ class IOTest extends AbstractParserTestCase
 {
     private $minimalConfig;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->container->setParameter('ezsettings.default.var_dir', 'var'); // PS: Does not seem to take effect

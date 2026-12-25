@@ -19,7 +19,7 @@ class ScaleExactFilterLoaderTest extends TestCase
     /** @var ScaleExactFilterLoader */
     private $loader;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->innerLoader = $this->createMock(LoaderInterface::class);

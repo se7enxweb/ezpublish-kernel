@@ -19,7 +19,7 @@ class UserWrappedTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $apiUser;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->apiUser = $this->createMock(APIUser::class);

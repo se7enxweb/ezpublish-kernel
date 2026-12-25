@@ -35,7 +35,7 @@ class UrlTest extends BaseServiceMockTest
     /** @var \eZ\Publish\API\Repository\PermissionResolver|\PHPUnit\Framework\MockObject\MockObject */
     private $permissionResolver;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->urlHandler = $this->getPersistenceMockHandler('URL\\Handler');

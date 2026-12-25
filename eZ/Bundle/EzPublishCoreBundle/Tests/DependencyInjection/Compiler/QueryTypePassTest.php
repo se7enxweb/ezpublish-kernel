@@ -18,7 +18,7 @@ class QueryTypePassTest extends AbstractCompilerPassTestCase
 {
     private static $queryTypeClass = TestQueryType::class;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.query_type.registry', new Definition());

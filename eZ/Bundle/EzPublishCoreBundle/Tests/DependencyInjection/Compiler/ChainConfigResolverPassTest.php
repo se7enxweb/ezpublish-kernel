@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class ChainConfigResolverPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.config.resolver.chain', new Definition());

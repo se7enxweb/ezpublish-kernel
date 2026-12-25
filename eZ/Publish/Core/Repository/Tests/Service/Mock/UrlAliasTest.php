@@ -31,7 +31,7 @@ class UrlAliasTest extends BaseServiceMockTest
     /** @var \eZ\Publish\SPI\Persistence\Content\UrlAlias\Handler|\PHPUnit\Framework\MockObject\MockObject */
     private $urlAliasHandler;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->urlAliasHandler = $this->getPersistenceMockHandler('Content\\UrlAlias\\Handler');

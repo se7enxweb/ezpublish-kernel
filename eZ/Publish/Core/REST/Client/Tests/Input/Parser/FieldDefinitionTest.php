@@ -14,7 +14,7 @@ class FieldDefinitionTest extends BaseTest
 {
     protected $fieldTypeParserMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->fieldTypeParserMock = $this->createMock(FieldTypeParser::class);

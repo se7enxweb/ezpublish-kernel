@@ -45,7 +45,7 @@ class PlaceholderAliasGeneratorTest extends TestCase
     /** @var array */
     private $placeholderOptions;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         $this->innerAliasGenerator = $this->createMock(VariationHandler::class);
         $this->ioService = $this->createMock(IOServiceInterface::class);

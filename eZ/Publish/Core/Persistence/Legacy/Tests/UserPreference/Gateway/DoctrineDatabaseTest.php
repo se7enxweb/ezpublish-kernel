@@ -25,7 +25,7 @@ class DoctrineDatabaseTest extends TestCase
         'value' => 'America/New_York',
     ];
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

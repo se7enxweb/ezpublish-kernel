@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class RegisterStorageEnginePassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish.api.storage_engine.factory', new Definition());

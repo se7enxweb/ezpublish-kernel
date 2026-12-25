@@ -39,7 +39,7 @@ class TranslationHelperTest extends TestCase
     /** @var string[] */
     private $translatedNames;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->configResolver = $this->createMock(ConfigResolverInterface::class);

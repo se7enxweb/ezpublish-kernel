@@ -8,6 +8,7 @@ on:
 
 jobs:
     rest:
+        if: github.repository_owner == 'ezsystems' || github.repository_owner == 'ibexa'
         name: "Functional REST tests"
         uses: ezsystems/ezplatform/.github/workflows/callable-browser-tests.yaml@2.5
         with:

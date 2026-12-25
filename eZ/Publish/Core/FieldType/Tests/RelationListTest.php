@@ -20,7 +20,7 @@ class RelationListTest extends FieldTypeTest
     /** @var \Ibexa\Core\Repository\Validator\TargetContentValidatorInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $targetContentValidator;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

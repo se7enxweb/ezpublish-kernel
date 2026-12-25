@@ -37,7 +37,7 @@ class SiteAccessMatchListenerTest extends TestCase
     /** @var SiteAccessMatchListener */
     private $listener;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->saRouter = $this->createMock(Router::class);

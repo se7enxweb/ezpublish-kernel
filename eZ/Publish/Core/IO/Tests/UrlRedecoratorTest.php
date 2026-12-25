@@ -21,7 +21,7 @@ class UrlRedecoratorTest extends TestCase
     /** @var \eZ\Publish\Core\IO\UrlDecorator|\PHPUnit\Framework\MockObject\MockObject */
     private $targetDecoratorMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->redecorator = new UrlRedecorator(
             $this->sourceDecoratorMock = $this->createMock(UrlDecorator::class),

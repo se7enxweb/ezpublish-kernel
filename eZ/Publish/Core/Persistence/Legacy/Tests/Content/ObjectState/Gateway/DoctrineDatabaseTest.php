@@ -33,7 +33,7 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
     /**
      * Inserts DB fixture.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

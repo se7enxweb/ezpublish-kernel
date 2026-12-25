@@ -63,7 +63,7 @@ class LocationHandlerTest extends TestCase
      */
     protected $treeHandler;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

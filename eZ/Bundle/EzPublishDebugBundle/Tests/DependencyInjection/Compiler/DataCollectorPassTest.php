@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class DataCollectorPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition('ezpublish_debug.data_collector', new Definition());

@@ -27,7 +27,7 @@ class GeneratorTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $logger;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->siteAccessRouter = $this->createMock(SiteAccessRouterInterface::class);

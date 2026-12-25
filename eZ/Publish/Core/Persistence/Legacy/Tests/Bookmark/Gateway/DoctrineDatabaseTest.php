@@ -23,7 +23,7 @@ class DoctrineDatabaseTest extends TestCase
         'user_id' => '14',
     ];
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

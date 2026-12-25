@@ -29,7 +29,7 @@ class RememberMeRepositoryAuthenticationProviderTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject|\eZ\Publish\API\Repository\Repository */
     private $repository;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

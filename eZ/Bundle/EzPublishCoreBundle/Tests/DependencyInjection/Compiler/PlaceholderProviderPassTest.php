@@ -17,7 +17,7 @@ class PlaceholderProviderPassTest extends AbstractCompilerPassTestCase
     const PROVIDER_ID = 'provider.id';
     const PROVIDER_TYPE = 'provider.test';
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
 

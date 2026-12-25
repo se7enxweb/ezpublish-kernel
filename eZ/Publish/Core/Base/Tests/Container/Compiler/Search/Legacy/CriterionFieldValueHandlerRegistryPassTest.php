@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class CriterionFieldValueHandlerRegistryPassTest extends AbstractCompilerPassTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->setDefinition(

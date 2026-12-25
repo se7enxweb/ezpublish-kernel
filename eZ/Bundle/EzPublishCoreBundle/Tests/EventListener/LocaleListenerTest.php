@@ -28,7 +28,7 @@ class LocaleListenerTest extends TestCase
     /** @var ConfigResolverInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $requestStack;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->container = $this->createMock(ContainerInterface::class);

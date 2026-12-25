@@ -49,7 +49,7 @@ class SecurityListenerTest extends TestCase
     /** @var \eZ\Publish\Core\MVC\Symfony\Security\EventListener\SecurityListener */
     protected $listener;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->repository = $this->createMock(Repository::class);

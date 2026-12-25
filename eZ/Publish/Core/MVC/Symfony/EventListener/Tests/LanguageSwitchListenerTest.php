@@ -19,7 +19,7 @@ class LanguageSwitchListenerTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $translationHelper;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->translationHelper = $this->getMockBuilder(TranslationHelper::class)

@@ -23,7 +23,7 @@ use Symfony\Component\Templating\EngineInterface;
 
 class RendererTest extends TestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->repositoryMock = $this->getRepositoryMock();
         $this->authorizationCheckerMock = $this->getAuthorizationCheckerMock();

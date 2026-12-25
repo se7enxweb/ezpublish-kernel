@@ -5,6 +5,7 @@ on:
 
 jobs:
     assign:
+        if: github.repository_owner == 'ezsystems' || github.repository_owner == 'ibexa'
         uses: ibexa/gh-workflows/.github/workflows/pr-assign.yml@main
         secrets:
             robot-token: ${{ secrets.EZROBOT_PAT }}

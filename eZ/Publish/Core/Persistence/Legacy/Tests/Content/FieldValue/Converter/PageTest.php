@@ -72,7 +72,7 @@ EOT;
     /** @var \eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\Converter\PageConverter */
     private $converter;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->converter = new PageConverter();

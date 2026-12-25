@@ -35,7 +35,7 @@ class IOServiceTest extends TestCase
     /** @var MimeTypeDetector|\PHPUnit\Framework\MockObject\MockObject */
     protected $mimeTypeDetectorMock;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

@@ -14,7 +14,7 @@ use eZ\Publish\Core\IO\Values\MissingBinaryFile;
  */
 class TolerantIOServiceTest extends IOServiceTest
 {
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 

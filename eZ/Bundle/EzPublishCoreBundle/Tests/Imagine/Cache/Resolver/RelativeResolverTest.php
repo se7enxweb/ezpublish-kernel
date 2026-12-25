@@ -15,7 +15,7 @@ class RelativeResolverTest extends TestCase
     /** @var \PHPUnit_Framework_MockObject_MockObject|\Liip\ImagineBundle\Imagine\Cache\Resolver\ResolverInterface */
     private $liipResolver;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->liipResolver = $this->getMockBuilder(ResolverInterface::class)->getMock();

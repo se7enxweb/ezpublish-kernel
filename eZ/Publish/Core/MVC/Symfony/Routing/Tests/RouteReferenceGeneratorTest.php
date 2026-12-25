@@ -21,7 +21,7 @@ class RouteReferenceGeneratorTest extends TestCase
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $dispatcher;
 
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->dispatcher = $this->createMock(EventDispatcherInterface::class);
