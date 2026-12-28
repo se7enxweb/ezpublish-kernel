@@ -1,0 +1,151 @@
+name: SQLite shared with Exponential
+
+# A complete project of line 2.5 on SQLite, whose database Exponential uses as well. Exponential (6.0.14 and main) creates
+# classes, content and translations, the platform edits them. First with a database that the released kernel v7.5.45 has
+# installed and this kernel repairs, then with a new database.
+
+on:
+    push:
+        branches:
+            - '7.5'
+        paths:
+            - 'eZ/Bundle/PlatformInstallerBundle/**'
+            - 'tests/sqlite/**'
+            - '.github/workflows/sqlite.yaml'
+    pull_request:
+        paths:
+            - 'eZ/Bundle/PlatformInstallerBundle/**'
+            - 'tests/sqlite/**'
+            - '.github/workflows/sqlite.yaml'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    shared-database:
+        name: PHP ${{ matrix.php }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.1', '8.5']
+        env:
+            SYMFONY_ENV: prod
+            SYMFONY_DEBUG: '0'
+            COMPOSER_NO_INTERACTION: '1'
+            DATABASE_DRIVER: pdo_sqlite
+            DATABASE_CHARSET: utf8
+            DATABASE_NAME: exponential
+            DATABASE_USER: exponential
+            DATABASE_PASSWORD: exponential
+            DATABASE_HOST: 127.0.0.1
+        defaults:
+            run:
+                working-directory: project
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  path: kernel
+
+            - uses: actions/checkout@v4
+              with:
+                  repository: se7enxweb/exponential-platform-legacy
+                  ref: master
+                  path: project
+
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  extensions: gd, curl, intl, xsl, xml, mbstring, ctype, iconv, zip, fileinfo, pdo_mysql, mysqli, pdo_pgsql, pgsql, pdo_sqlite, sqlite3, posix
+                  ini-values: memory_limit=-1, date.timezone=UTC
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Helpers
+              run: |
+                  echo "SYMFONY_SECRET=$(php -r 'echo bin2hex(random_bytes(16));')" >> "$GITHUB_ENV"
+                  cat > ../exponential.sh <<'SH'
+                  # exponential.sh <run>: Exponential creates and edits, prints PASS or FAIL
+                  php bin/console --siteaccess=legacy_admin ezpublish:legacy:script "$GITHUB_WORKSPACE/kernel/tests/sqlite/legacy_editing.php" --run="$1" 2>&1 | tee ../exponential.txt
+                  php bin/console cache:pool:clear cache.app > /dev/null
+                  grep -q '^PASS' ../exponential.txt
+                  SH
+                  cat > ../install.sh <<'SH'
+                  set -e
+                  php bin/console cache:clear
+                  php bin/console ezplatform:install exponential-oss
+                  php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+                  SH
+
+            - name: Project with the released kernel and Exponential 6.0.14
+              run: |
+                  cp app/config/parameters.yml.dist app/config/parameters.yml
+                  composer require --no-update se7enxweb/ezpublish-kernel:7.5.45 se7enxweb/exponential:6.0.14
+                  composer install --no-progress --no-scripts
+                  composer show se7enxweb/ezpublish-kernel | grep -E '^versions.*7\.5\.45$'
+                  composer show se7enxweb/exponential | grep -E '^versions.*6\.0\.14'
+                  bash ../install.sh
+                  db=$(php ../kernel/tests/sqlite/edit.php path)
+                  test -s "$db"
+                  echo "DB=$db" >> "$GITHUB_ENV"
+
+            - name: The fault, Exponential 6.0.14 cannot create content in the database of the released kernel
+              run: |
+                  ! bash ../exponential.sh before
+                  grep -q '^FAILED' ../exponential.txt
+
+            - name: The platform edits its own content
+              run: php ../kernel/tests/sqlite/edit.php
+
+            - name: Repair the existing database
+              run: |
+                  # not a release: a number after the released one, for this test only
+                  composer config repositories.kernel "$(jq -nc --arg url "$GITHUB_WORKSPACE/kernel" '{type: "path", url: $url, options: {symlink: false, versions: {"se7enxweb/ezpublish-kernel": "7.5.46"}}}')"
+                  composer require --no-progress --no-scripts --update-with-dependencies se7enxweb/ezpublish-kernel:7.5.46
+                  php bin/console cache:clear
+                  sqlite3 "$DB" .dump > ../dump-before.sql
+                  php bin/console exponential:sqlite:repair-keys | tee ../show.txt
+                  test "$(grep -c ': id is mandatory, ' ../show.txt)" = 12
+                  sqlite3 "$DB" .dump | cmp - ../dump-before.sql
+                  php bin/console exponential:sqlite:repair-keys --apply
+                  php bin/console exponential:sqlite:repair-keys --apply | grep 'nothing to repair'
+                  test "$(ls "$DB".before-key-repair-* | wc -l)" = 1
+                  # every row is the same as before
+                  grep '^INSERT' ../dump-before.sql | grep -v sqlite_sequence | sort > ../rows-before.txt
+                  sqlite3 "$DB" .dump | grep '^INSERT' | grep -v sqlite_sequence | sort | cmp - ../rows-before.txt
+                  wc -l < ../rows-before.txt
+
+            - name: The repaired database, used by Exponential 6.0.14 and the platform
+              run: |
+                  bash ../exponential.sh repaired
+                  php ../kernel/tests/sqlite/edit.php existing repaired
+                  php ../kernel/tests/sqlite/edit.php
+
+            - name: A new database, used by Exponential 6.0.14 and the platform
+              run: |
+                  mv "$DB" ../repaired.db
+                  bash ../install.sh
+                  php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
+                  bash ../exponential.sh new
+                  php ../kernel/tests/sqlite/edit.php existing new
+
+            - name: The same database, used by Exponential main and the platform
+              run: |
+                  composer require --no-progress --no-scripts --update-with-dependencies se7enxweb/exponential:dev-main
+                  composer show se7enxweb/exponential | grep -E '^versions'
+                  php bin/console ezpublish:legacy:script bin/php/ezpgenerateautoloads.php
+                  bash ../exponential.sh main
+                  php ../kernel/tests/sqlite/edit.php existing main
+                  php ../kernel/tests/sqlite/edit.php
+                  php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
+
+            - name: Tests of the installer and the command
+              run: |
+                  cat > ../bootstrap.php <<'PHP'
+                  <?php
+                  $loader = require getcwd() . '/vendor/autoload.php';
+                  $loader->addPsr4('EzSystems\\PlatformInstallerBundleTests\\', dirname(getcwd()) . '/kernel/eZ/Bundle/PlatformInstallerBundle/tests');
+                  PHP
+                  vendor/bin/phpunit --no-configuration --bootstrap ../bootstrap.php ../kernel/eZ/Bundle/PlatformInstallerBundle/tests
