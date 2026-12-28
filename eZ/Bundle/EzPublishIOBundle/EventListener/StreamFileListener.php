@@ -62,6 +62,11 @@ class StreamFileListener implements EventSubscriberInterface
             return;
         }
 
+        // The storage resolves "..", which would lead from the images to files that are not public
+        if (preg_match('#(^|[/\\\\])\.\.?([/\\\\]|$)#', $pathInfo) === 1) {
+            throw new NotFoundHttpException("Could not find 'BinaryFile' with identifier '$uri'");
+        }
+
         $binaryFile = $this->ioService->loadBinaryFileByUri($uri);
         if ($binaryFile instanceof MissingBinaryFile) {
             throw new NotFoundHttpException("Could not find 'BinaryFile' with identifier '$uri'");
