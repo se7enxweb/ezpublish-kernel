@@ -66,6 +66,7 @@ abstract class Gateway
      * @param Language $language
      *
      * @throws \RuntimeException if there is no such place, or another language took it at the same time
+     * @throws \Doctrine\DBAL\DBALException
      *
      * @return int ID of the new language
      */
