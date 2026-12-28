@@ -18,6 +18,7 @@ use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\Relation\CreateStruct as RelationCreateStruct;
 use Doctrine\DBAL\DBALException;
 use PDOException;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 
 /**
  * Base class for content gateways.
@@ -31,14 +32,15 @@ class ExceptionConversion extends Gateway
      */
     protected $innerGateway;
 
-    /**
-     * Creates a new exception conversion gateway around $innerGateway.
-     *
-     * @param \eZ\Publish\Core\Persistence\Legacy\Content\Gateway $innerGateway
-     */
-    public function __construct(Gateway $innerGateway)
-    {
+    /** @var ExtraLanguagesGuard|null */
+    private $guard;
+
+    public function __construct(
+        Gateway $innerGateway,
+        ?ExtraLanguagesGuard $guard = null
+    ) {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     /**
@@ -65,6 +67,7 @@ class ExceptionConversion extends Gateway
      */
     public function insertContentObject(CreateStruct $struct, $currentVersionNo = 1)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertContentObject($struct, $currentVersionNo);
         } catch (DBALException | PDOException $e) {
@@ -82,6 +85,7 @@ class ExceptionConversion extends Gateway
      */
     public function insertVersion(VersionInfo $versionInfo, array $fields)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertVersion($versionInfo, $fields);
         } catch (DBALException | PDOException $e) {
@@ -98,6 +102,7 @@ class ExceptionConversion extends Gateway
      */
     public function updateContent($contentId, MetadataUpdateStruct $struct, VersionInfo $prePublishVersionInfo = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateContent($contentId, $struct, $prePublishVersionInfo);
         } catch (DBALException | PDOException $e) {
@@ -114,6 +119,7 @@ class ExceptionConversion extends Gateway
      */
     public function updateVersion($contentId, $versionNo, UpdateStruct $struct)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateVersion($contentId, $versionNo, $struct);
         } catch (DBALException | PDOException $e) {
@@ -129,6 +135,7 @@ class ExceptionConversion extends Gateway
      */
     public function updateAlwaysAvailableFlag($contentId, $newAlwaysAvailable)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateAlwaysAvailableFlag($contentId, $newAlwaysAvailable);
         } catch (DBALException | PDOException $e) {
@@ -149,6 +156,7 @@ class ExceptionConversion extends Gateway
      */
     public function setStatus($contentId, $version, $status)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->setStatus($contentId, $version, $status);
         } catch (DBALException | PDOException $e) {
@@ -158,6 +166,7 @@ class ExceptionConversion extends Gateway
 
     public function setPublishedStatus(int $contentId, int $status): void
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->setPublishedStatus($contentId, $status);
         } catch (DBALException | PDOException $e) {
@@ -180,6 +189,7 @@ class ExceptionConversion extends Gateway
      */
     public function insertNewField(Content $content, Field $field, StorageFieldValue $value)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertNewField($content, $field, $value);
         } catch (DBALException | PDOException $e) {
@@ -198,6 +208,7 @@ class ExceptionConversion extends Gateway
      */
     public function insertExistingField(Content $content, Field $field, StorageFieldValue $value)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertExistingField($content, $field, $value);
         } catch (DBALException | PDOException $e) {
@@ -213,6 +224,7 @@ class ExceptionConversion extends Gateway
      */
     public function updateField(Field $field, StorageFieldValue $value)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateField($field, $value);
         } catch (DBALException | PDOException $e) {
@@ -232,6 +244,7 @@ class ExceptionConversion extends Gateway
         StorageFieldValue $value,
         $contentId
     ) {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateNonTranslatableField($field, $value, $contentId);
         } catch (DBALException | PDOException $e) {
@@ -479,6 +492,8 @@ class ExceptionConversion extends Gateway
      */
     public function getFieldIdsByType($contentId, $versionNo = null, $languageCode = null)
     {
+        // Asked for before the files of the fields are deleted, which no rollback brings back
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->getFieldIdsByType($contentId, $versionNo, $languageCode);
         } catch (DBALException | PDOException $e) {
@@ -532,6 +547,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteField($fieldId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteField($fieldId);
         } catch (DBALException | PDOException $e) {
@@ -548,6 +564,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteFields($contentId, $versionNo = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteFields($contentId, $versionNo);
         } catch (DBALException | PDOException $e) {
@@ -564,6 +581,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteVersions($contentId, $versionNo = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteVersions($contentId, $versionNo);
         } catch (DBALException | PDOException $e) {
@@ -580,6 +598,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteNames($contentId, $versionNo = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteNames($contentId, $versionNo);
         } catch (DBALException | PDOException $e) {
@@ -597,6 +616,7 @@ class ExceptionConversion extends Gateway
      */
     public function setName($contentId, $version, $name, $language)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->setName($contentId, $version, $name, $language);
         } catch (DBALException | PDOException $e) {
@@ -611,6 +631,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteContent($contentId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteContent($contentId);
         } catch (DBALException | PDOException $e) {
@@ -769,6 +790,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteTranslationFromContent($contentId, $languageCode)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteTranslationFromContent($contentId, $languageCode);
         } catch (DBALException | PDOException $e) {
@@ -786,6 +808,7 @@ class ExceptionConversion extends Gateway
      */
     public function deleteTranslatedFields($languageCode, $contentId, $versionNo = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteTranslatedFields($languageCode, $contentId, $versionNo);
         } catch (DBALException | PDOException $e) {
@@ -802,10 +825,18 @@ class ExceptionConversion extends Gateway
      */
     public function deleteTranslationFromVersion($contentId, $versionNo, $languageCode)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteTranslationFromVersion($contentId, $versionNo, $languageCode);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
+        }
+    }
+
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }

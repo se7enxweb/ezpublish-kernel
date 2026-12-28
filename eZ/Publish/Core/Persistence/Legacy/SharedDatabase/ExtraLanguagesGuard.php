@@ -1,0 +1,141 @@
+<?php
+
+/**
+ * @copyright Copyright (C) eZ Systems AS. All rights reserved.
+ * @license For full copyright and license information view LICENSE file distributed with this source code.
+ */
+declare(strict_types=1);
+
+namespace eZ\Publish\Core\Persistence\Legacy\SharedDatabase;
+
+use Doctrine\DBAL\Connection;
+use Psr\Cache\CacheItemPoolInterface;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Refuses to save on a database in which Exponential keeps more than 62 languages.
+ *
+ * This version does not know the tables of the languages from the 63rd on. It would leave them out of every new
+ * version of a content item, without an error. Reading is safe.
+ *
+ * @internal
+ */
+class ExtraLanguagesGuard
+{
+    public const STATE_NAME = 'exp-extra-languages';
+    public const STATE_ENABLED = 'enabled';
+
+    public const MESSAGE = 'Nothing was saved. This website uses more than 62 languages, and this version of ' .
+        'Exponential Platform does not support that: saving here would remove translations. Make the change in ' .
+        'Exponential, or update Exponential Platform to a version that supports more than 62 languages.';
+
+    private const TABLES = ['ezsite_data'];
+
+    /** Seconds for which the answer is kept in the cache, and in a process that runs long. */
+    private const CACHE_LIFETIME = 300;
+    private const MEMORY_LIFETIME = 60;
+
+    /** @var Connection */
+    private $connection;
+
+    /** @var CacheItemPoolInterface|null */
+    private $cache;
+
+    /** @var bool */
+    private $isEnabled = false;
+
+    /** @var int */
+    private $validUntil = 0;
+
+    public function __construct(
+        Connection $connection,
+        ?CacheItemPoolInterface $cache = null
+    ) {
+        $this->connection = $connection;
+        $this->cache = $cache;
+    }
+
+    /**
+     * @throws RuntimeException if the database has more than 62 languages switched on
+     */
+    public function refuseSaving(): void
+    {
+        if ($this->validUntil <= time()) {
+            $this->isEnabled = $this->find();
+            $this->validUntil = time() + self::MEMORY_LIFETIME;
+        }
+
+        if ($this->isEnabled) {
+            throw new RuntimeException(self::MESSAGE);
+        }
+    }
+
+    /**
+     * When the state cannot be read, saving goes on as before.
+     */
+    private function find(): bool
+    {
+        $item = null;
+        try {
+            if ($this->cache !== null) {
+                $item = $this->cache->getItem($this->getCacheKey());
+                if ($item->isHit()) {
+                    return $item->get() === self::STATE_ENABLED;
+                }
+            }
+        } catch (Throwable $e) {
+            $item = null;
+        }
+
+        try {
+            $isEnabled = $this->read();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        try {
+            if ($item !== null) {
+                $item->set($isEnabled ? self::STATE_ENABLED : '');
+                $item->expiresAfter(self::CACHE_LIFETIME);
+                $this->cache->save($item);
+            }
+        } catch (Throwable $e) {
+            // Asked again by the next process
+        }
+
+        return $isEnabled;
+    }
+
+    private function read(): bool
+    {
+        $schemaManager = $this->connection->getSchemaManager();
+        foreach (self::TABLES as $table) {
+            // A failed query would end the transaction on PostgreSQL
+            if ($schemaManager->tablesExist([$table])) {
+                $state = $this->connection->fetchOne(
+                    'SELECT value FROM ' . $table . ' WHERE name = ?',
+                    [self::STATE_NAME]
+                );
+
+                return $state === self::STATE_ENABLED;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Repositories with databases of their own may share one cache.
+     */
+    private function getCacheKey(): string
+    {
+        $params = $this->connection->getParams();
+        $database = [];
+        foreach (['url', 'host', 'port', 'unix_socket', 'dbname', 'path'] as $name) {
+            $database[] = (string)($params[$name] ?? '');
+        }
+
+        return 'exp-extra-languages-' . md5(implode('|', $database));
+    }
+}

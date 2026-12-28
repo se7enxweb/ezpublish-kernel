@@ -23,6 +23,7 @@ services:
         class: "%ezpublish.persistence.legacy.content_type.gateway.exception_conversion.class%"
         arguments:
             - "@ezpublish.persistence.legacy.content_type.gateway.inner"
+            - "@ezpublish.persistence.legacy.extra_languages_guard"
 
     # To disable exception conversion layer override this alias so that it points to inner gateway
     ezpublish.persistence.legacy.content_type.gateway:

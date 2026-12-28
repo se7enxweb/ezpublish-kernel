@@ -11,6 +11,7 @@ use eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway;
 use eZ\Publish\SPI\Persistence\Content\Language;
 use Doctrine\DBAL\DBALException;
 use PDOException;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 
 class ExceptionConversion extends Gateway
 {
@@ -19,18 +20,20 @@ class ExceptionConversion extends Gateway
      */
     protected $innerGateway;
 
-    /**
-     * Creates a new exception conversion gateway around $innerGateway.
-     *
-     * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway $innerGateway
-     */
-    public function __construct(Gateway $innerGateway)
-    {
+    /** @var ExtraLanguagesGuard|null */
+    private $guard;
+
+    public function __construct(
+        Gateway $innerGateway,
+        ?ExtraLanguagesGuard $guard = null
+    ) {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     public function insertLanguage(Language $language)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertLanguage($language);
         } catch (DBALException | PDOException $e) {
@@ -40,6 +43,7 @@ class ExceptionConversion extends Gateway
 
     public function updateLanguage(Language $language)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateLanguage($language);
         } catch (DBALException | PDOException $e) {
@@ -76,6 +80,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteLanguage($id)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteLanguage($id);
         } catch (DBALException | PDOException $e) {
@@ -89,6 +94,13 @@ class ExceptionConversion extends Gateway
             return $this->innerGateway->canDeleteLanguage($id);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
+        }
+    }
+
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }

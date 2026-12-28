@@ -12,6 +12,7 @@ use eZ\Publish\SPI\Persistence\Content\ObjectState;
 use eZ\Publish\SPI\Persistence\Content\ObjectState\Group;
 use Doctrine\DBAL\DBALException;
 use PDOException;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 
 class ExceptionConversion extends Gateway
 {
@@ -22,14 +23,15 @@ class ExceptionConversion extends Gateway
      */
     protected $innerGateway;
 
-    /**
-     * Creates a new exception conversion gateway around $innerGateway.
-     *
-     * @param \eZ\Publish\Core\Persistence\Legacy\Content\ObjectState\Gateway $innerGateway
-     */
-    public function __construct(Gateway $innerGateway)
-    {
+    /** @var ExtraLanguagesGuard|null */
+    private $guard;
+
+    public function __construct(
+        Gateway $innerGateway,
+        ?ExtraLanguagesGuard $guard = null
+    ) {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     public function loadObjectStateData($stateId)
@@ -88,6 +90,7 @@ class ExceptionConversion extends Gateway
 
     public function insertObjectState(ObjectState $objectState, $groupId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertObjectState($objectState, $groupId);
         } catch (DBALException | PDOException $e) {
@@ -97,6 +100,7 @@ class ExceptionConversion extends Gateway
 
     public function updateObjectState(ObjectState $objectState)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateObjectState($objectState);
         } catch (DBALException | PDOException $e) {
@@ -106,6 +110,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteObjectState($stateId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteObjectState($stateId);
         } catch (DBALException | PDOException $e) {
@@ -133,6 +138,7 @@ class ExceptionConversion extends Gateway
 
     public function insertObjectStateGroup(Group $objectStateGroup)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertObjectStateGroup($objectStateGroup);
         } catch (DBALException | PDOException $e) {
@@ -142,6 +148,7 @@ class ExceptionConversion extends Gateway
 
     public function updateObjectStateGroup(Group $objectStateGroup)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->updateObjectStateGroup($objectStateGroup);
         } catch (DBALException | PDOException $e) {
@@ -151,6 +158,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteObjectStateGroup($groupId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteObjectStateGroup($groupId);
         } catch (DBALException | PDOException $e) {
@@ -191,6 +199,13 @@ class ExceptionConversion extends Gateway
             return $this->innerGateway->updateObjectStatePriority($stateId, $priority);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
+        }
+    }
+
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }

@@ -10,6 +10,7 @@ use eZ\Publish\Core\Base\Exceptions\DatabaseException;
 use eZ\Publish\Core\Persistence\Legacy\Content\UrlAlias\Gateway;
 use Doctrine\DBAL\DBALException;
 use PDOException;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 
 class ExceptionConversion extends Gateway
 {
@@ -20,14 +21,15 @@ class ExceptionConversion extends Gateway
      */
     protected $innerGateway;
 
-    /**
-     * Creates a new exception conversion gateway around $innerGateway.
-     *
-     * @param \eZ\Publish\Core\Persistence\Legacy\Content\UrlAlias\Gateway $innerGateway
-     */
-    public function __construct(Gateway $innerGateway)
-    {
+    /** @var ExtraLanguagesGuard|null */
+    private $guard;
+
+    public function __construct(
+        Gateway $innerGateway,
+        ?ExtraLanguagesGuard $guard = null
+    ) {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     public function setTable($name)
@@ -68,6 +70,7 @@ class ExceptionConversion extends Gateway
 
     public function cleanupAfterPublish($action, $languageId, $newId, $parentId, $textMD5)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->cleanupAfterPublish($action, $languageId, $newId, $parentId, $textMD5);
         } catch (DBALException | PDOException $e) {
@@ -77,6 +80,7 @@ class ExceptionConversion extends Gateway
 
     public function historizeBeforeSwap($action, $languageMask)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->historizeBeforeSwap($action, $languageMask);
         } catch (DBALException | PDOException $e) {
@@ -86,6 +90,7 @@ class ExceptionConversion extends Gateway
 
     public function historizeId($id, $link)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->historizeId($id, $link);
         } catch (DBALException | PDOException $e) {
@@ -95,6 +100,7 @@ class ExceptionConversion extends Gateway
 
     public function reparent($oldParentId, $newParentId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->reparent($oldParentId, $newParentId);
         } catch (DBALException | PDOException $e) {
@@ -104,6 +110,7 @@ class ExceptionConversion extends Gateway
 
     public function updateRow($parentId, $textMD5, array $values)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->updateRow($parentId, $textMD5, $values);
         } catch (DBALException | PDOException $e) {
@@ -113,6 +120,7 @@ class ExceptionConversion extends Gateway
 
     public function insertRow(array $values)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->insertRow($values);
         } catch (DBALException | PDOException $e) {
@@ -140,6 +148,7 @@ class ExceptionConversion extends Gateway
 
     public function remove($action, $id = null)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->remove($action, $id);
         } catch (DBALException | PDOException $e) {
@@ -158,6 +167,7 @@ class ExceptionConversion extends Gateway
 
     public function removeCustomAlias($parentId, $textMD5)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->removeCustomAlias($parentId, $textMD5);
         } catch (DBALException | PDOException $e) {
@@ -221,6 +231,7 @@ class ExceptionConversion extends Gateway
 
     public function bulkRemoveTranslation($languageId, $actions)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->bulkRemoveTranslation($languageId, $actions);
         } catch (DBALException | PDOException $e) {
@@ -230,6 +241,7 @@ class ExceptionConversion extends Gateway
 
     public function archiveUrlAliasesForDeletedTranslations($locationId, $parentId, array $languageIds)
     {
+        $this->refuseWithExtraLanguages();
         try {
             $this->innerGateway->archiveUrlAliasesForDeletedTranslations($locationId, $parentId, $languageIds);
         } catch (DBALException | PDOException $e) {
@@ -239,6 +251,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteUrlAliasesWithoutLocation()
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteUrlAliasesWithoutLocation();
         } catch (DBALException | PDOException $e) {
@@ -248,6 +261,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteUrlAliasesWithoutParent()
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteUrlAliasesWithoutParent();
         } catch (DBALException | PDOException $e) {
@@ -257,6 +271,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteUrlAliasesWithBrokenLink()
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteUrlAliasesWithBrokenLink();
         } catch (DBALException | PDOException $e) {
@@ -266,6 +281,7 @@ class ExceptionConversion extends Gateway
 
     public function repairBrokenUrlAliasesForLocation(int $locationId)
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->repairBrokenUrlAliasesForLocation($locationId);
         } catch (DBALException | PDOException $e) {
@@ -275,6 +291,7 @@ class ExceptionConversion extends Gateway
 
     public function deleteUrlNopAliasesWithoutChildren(): int
     {
+        $this->refuseWithExtraLanguages();
         try {
             return $this->innerGateway->deleteUrlNopAliasesWithoutChildren();
         } catch (DBALException | PDOException $e) {
@@ -288,6 +305,13 @@ class ExceptionConversion extends Gateway
             return $this->innerGateway->getAllChildrenAliases($parentId);
         } catch (DBALException | PDOException $e) {
             throw DatabaseException::wrap($e);
+        }
+    }
+
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }
