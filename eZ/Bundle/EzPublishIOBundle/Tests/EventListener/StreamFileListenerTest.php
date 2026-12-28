@@ -147,6 +147,9 @@ class StreamFileListenerTest extends TestCase
         $this->eventListener->onKernelRequest($this->createEvent($request));
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function provideRelativePaths(): iterable
     {
         yield 'parent' => ['/var/test/storage/images/../original/text/file.txt'];
