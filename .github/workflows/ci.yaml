@@ -59,3 +59,40 @@ jobs:
 
             - name: Lint PHP files
               run: find . -path ./vendor -prune -o -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+    # The lowest and the highest PHP version of the matrix above. The browser and code style packages are not
+    # needed here and are left out, so that Composer's security blocking stays on for the packages of the tests.
+    tests:
+        name: Unit + SQLite integration (PHP ${{ matrix.php }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            matrix:
+                php:
+                    - '7.4'
+                    - '8.5'
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: intl, xsl, gd, curl, mbstring, pdo_sqlite, fileinfo
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+
+            - name: Install the packages
+              run: |
+                  php -r '$j = json_decode(file_get_contents("composer.json"), true); unset($j["config"]["platform"], $j["require-dev"]["friendsofphp/php-cs-fixer"], $j["require-dev"]["ezsystems/ezplatform-code-style"], $j["require-dev"]["ezsystems/behatbundle"]); file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
+                  if php -r 'exit(PHP_VERSION_ID >= 80000 ? 0 : 1);'; then export COMPOSER_IGNORE_PLATFORM_REQ=php+; fi
+                  composer update --no-progress --no-interaction
+
+            - name: Run unit test suite
+              run: composer run-script unit
+
+            - name: Run integration test suite
+              if: ${{ !cancelled() }}
+              run: composer run-script integration
