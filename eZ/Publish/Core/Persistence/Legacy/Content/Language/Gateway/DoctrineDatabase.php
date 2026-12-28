@@ -7,6 +7,7 @@
 namespace eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
 use eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway;
 use eZ\Publish\SPI\Persistence\Content\Language;
@@ -55,24 +56,7 @@ class DoctrineDatabase extends Gateway
      */
     public function insertLanguage(Language $language)
     {
-        $query = $this->dbHandler->createSelectQuery();
-        $query->select(
-            $query->expr->max($this->dbHandler->quoteColumn('id'))
-        )->from($this->dbHandler->quoteTable('ezcontent_language'));
-
-        $statement = $query->prepare();
-        $statement->execute();
-
-        $lastId = (int)$statement->fetchColumn();
-
-        // Legacy only supports 8 * PHP_INT_SIZE - 2 languages:
-        // One bit cannot be used because PHP uses signed integers and a second one is reserved for the
-        // "always available flag".
-        if ($lastId == (2 ** (8 * PHP_INT_SIZE - 2))) {
-            throw new RuntimeException('Maximum number of languages reached!');
-        }
-        // Next power of 2 for bit masks
-        $nextId = ($lastId !== 0 ? $lastId << 1 : 2);
+        $nextId = $this->findFreeLanguageId();
 
         $query = $this->dbHandler->createInsertQuery();
         $query->insertInto(
@@ -83,9 +67,116 @@ class DoctrineDatabase extends Gateway
         );
         $this->setCommonLanguageColumns($query, $language);
 
-        $query->prepare()->execute();
+        try {
+            $query->prepare()->execute();
+        } catch (UniqueConstraintViolationException $e) {
+            throw new RuntimeException('Another language was added at the same time. Please try again.', 0, $e);
+        }
 
         return $nextId;
+    }
+
+    /**
+     * Find the lowest place no language has and no row uses.
+     *
+     * A removed language may have left its bit behind in rows: on a database shared with Exponential in drafts, old
+     * versions, names, URL aliases and object states, and everywhere in tags. A new language on that bit would take
+     * them over.
+     */
+    private function findFreeLanguageId(): int
+    {
+        $languageIds = array_map('intval', array_column($this->loadAllLanguagesData(), 'id'));
+        if (empty($languageIds)) {
+            // the first language takes over the data imported before it
+            return 2;
+        }
+
+        // Legacy only supports 8 * PHP_INT_SIZE - 2 languages:
+        // One bit cannot be used because PHP uses signed integers and a second one is reserved for the
+        // "always available flag".
+        $freeIds = [];
+        for ($bit = 1; $bit <= 8 * PHP_INT_SIZE - 2; ++$bit) {
+            if (!in_array(1 << $bit, $languageIds, true)) {
+                $freeIds[] = 1 << $bit;
+            }
+        }
+        if (empty($freeIds)) {
+            throw new RuntimeException('Maximum number of languages reached!');
+        }
+
+        $leftovers = $this->countRowsByLanguageId($freeIds);
+        foreach ($freeIds as $id) {
+            if (!isset($leftovers[$id])) {
+                return $id;
+            }
+        }
+
+        $rowsPerTable = [];
+        foreach ($leftovers as $tables) {
+            foreach ($tables as $tableName => $rows) {
+                $rowsPerTable[$tableName] = ($rowsPerTable[$tableName] ?? 0) + $rows;
+            }
+        }
+        $tables = [];
+        foreach ($rowsPerTable as $tableName => $rows) {
+            $tables[] = sprintf('%s (%d)', $tableName, $rows);
+        }
+
+        throw new RuntimeException(
+            sprintf(
+                'There is no place for another language: %d languages exist, and content of removed languages is left in the other places (%d). Tables and rows: %s. '
+                . 'In Exponential on the same database, "./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.',
+                count($languageIds),
+                count($freeIds),
+                implode(', ', $tables)
+            )
+        );
+    }
+
+    /**
+     * Count the rows using the given languages. Reads each language column once, grouped by value, and locks nothing.
+     *
+     * @param int[] $languageIds
+     *
+     * @return array<int, array<string, int>> number of rows by language id and table name
+     */
+    private function countRowsByLanguageId(array $languageIds): array
+    {
+        $optionalTables = array_filter(
+            self::OPTIONAL_LANGUAGE_TABLES,
+            function (string $tableName): bool {
+                return $this->connection->getSchemaManager()->tablesExist([$tableName]);
+            }
+        );
+
+        $count = [];
+        foreach ([self::MULTILINGUAL_TABLES_COLUMNS, self::LANGUAGE_USAGE_COLUMNS] as $tables) {
+            foreach ($tables as $tableName => $columns) {
+                if (in_array($tableName, self::OPTIONAL_LANGUAGE_TABLES, true) && !in_array($tableName, $optionalTables, true)) {
+                    continue;
+                }
+                foreach ($columns as $column) {
+                    $rows = $this->connection->fetchAllAssociative(
+                        sprintf('SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s GROUP BY %1$s', $column, $tableName)
+                    );
+                    $columnCount = [];
+                    foreach ($rows as $row) {
+                        foreach ($languageIds as $id) {
+                            // a negative number is no set of languages
+                            if ((int)$row['language_value'] > 1 && ((int)$row['language_value'] & $id) !== 0) {
+                                $columnCount[$id] = ($columnCount[$id] ?? 0) + (int)$row['row_count'];
+                            }
+                        }
+                    }
+                    foreach ($columnCount as $id => $rowCount) {
+                        // a row may have the language in both of its columns
+                        $count[$id][$tableName] = max($count[$id][$tableName] ?? 0, $rowCount);
+                    }
+                }
+            }
+        }
+
+        return $count;
     }
 
     /**
