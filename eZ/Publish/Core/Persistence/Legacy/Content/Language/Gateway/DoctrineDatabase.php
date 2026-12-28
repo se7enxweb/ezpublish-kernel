@@ -124,11 +124,13 @@ class DoctrineDatabase extends Gateway
 
         throw new RuntimeException(
             sprintf(
-                'There is no place for another language: %d languages exist, and content of removed languages is left in the other places (%d). Tables and rows: %s. '
-                . 'In Exponential on the same database, "./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.',
+                'There is no place for another language: %d languages exist, and content of removed languages is left in the other places (%d). Tables and rows: %s.%s',
                 count($languageIds),
                 count($freeIds),
-                implode(', ', $tables)
+                implode(', ', $tables),
+                $this->connection->getSchemaManager()->tablesExist([self::EXPONENTIAL_TABLE])
+                    ? ' In Exponential, "./console exp:language:purge-leftovers" shows these rows, and with --apply removes them.'
+                    : ''
             )
         );
     }

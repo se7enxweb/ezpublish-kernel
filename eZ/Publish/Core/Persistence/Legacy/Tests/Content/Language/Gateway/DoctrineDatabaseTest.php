@@ -155,6 +155,29 @@ class DoctrineDatabaseTest extends TestCase
 
     public function testInsertLanguageNamesTheTablesWhenOnlyPlacesWithContentAreLeft(): void
     {
+        $message = $this->getMessageWhenOnlyAPlaceWithContentIsLeft();
+
+        self::assertStringContainsString('content of removed languages is left in the other places (1).', $message);
+        self::assertStringEndsWith('Tables and rows: ezcontentobject_version (1).', $message);
+    }
+
+    public function testInsertLanguageNamesTheCommandOfExponentialWhereItIsInstalled(): void
+    {
+        $connection = $this->getDatabaseHandler()->getConnection();
+        $connection->executeStatement('CREATE TABLE exp_migration (id INTEGER)');
+
+        try {
+            self::assertStringContainsString(
+                'Tables and rows: ezcontentobject_version (1). In Exponential, "./console exp:language:purge-leftovers"',
+                $this->getMessageWhenOnlyAPlaceWithContentIsLeft()
+            );
+        } finally {
+            $connection->executeStatement('DROP TABLE exp_migration');
+        }
+    }
+
+    private function getMessageWhenOnlyAPlaceWithContentIsLeft(): string
+    {
         $gateway = $this->getDatabaseGateway();
         for ($bit = 4; $bit <= 62; ++$bit) {
             $this->addLanguageRow(1 << $bit, 'x' . $bit);
@@ -164,9 +187,36 @@ class DoctrineDatabaseTest extends TestCase
             ['id' => 1, 'contentobject_id' => 1, 'language_mask' => 10, 'initial_language_id' => 8]
         );
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('content of removed languages is left in the other places (1). Tables and rows: ezcontentobject_version (1).');
-        $gateway->insertLanguage($this->getLanguageFixture());
+        try {
+            $gateway->insertLanguage($this->getLanguageFixture());
+        } catch (RuntimeException $e) {
+            return $e->getMessage();
+        }
+
+        self::fail('A language was added on a place with content of a removed one.');
+    }
+
+    public function testInsertLanguageRefusesAPlaceAnotherAdministratorTookMeanwhile(): void
+    {
+        $gateway = $this->getDatabaseGateway();
+        $connection = $this->getDatabaseHandler()->getConnection();
+        if (stripos(get_class($connection->getDatabasePlatform()), 'sqlite') === false) {
+            self::markTestSkipped('The second language is added by a trigger of SQLite');
+        }
+
+        // after the place was chosen and before the language is stored
+        $connection->executeStatement(
+            'CREATE TRIGGER another_administrator BEFORE INSERT ON ' . 'ezcontent_language' . " WHEN NEW.locale = 'de-DE' "
+            . 'BEGIN INSERT INTO ' . 'ezcontent_language' . " (id, locale, name, disabled) VALUES (NEW.id, 'fre-FR', 'French', 0); END"
+        );
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('Another language was added at the same time. Please try again.');
+            $gateway->insertLanguage($this->getLanguageFixture());
+        } finally {
+            $connection->executeStatement('DROP TRIGGER another_administrator');
+        }
     }
 
     private function addLanguageRow(int $id, string $languageCode): void
