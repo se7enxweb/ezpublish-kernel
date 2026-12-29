@@ -11,7 +11,9 @@ use eZ\Publish\Core\IO\IOMetadataHandler\LegacyDFSCluster;
 use eZ\Publish\SPI\IO\BinaryFile as SPIBinaryFile;
 use eZ\Publish\SPI\IO\BinaryFileCreateStruct as SPIBinaryFileCreateStruct;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Driver\Statement;
+use Doctrine\DBAL\DBALException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use eZ\Publish\Core\IO\Exception\BinaryFileNotFoundException;
 use eZ\Publish\Core\IO\UrlDecorator;
 use PHPUnit\Framework\TestCase;
 use DateTime;
@@ -55,9 +57,8 @@ class LegacyDFSClusterTest extends TestCase
     {
         $this->dbalMock
             ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($this->createDbalStatementMock()));
+            ->method('insert')
+            ->with('ezdfsfile');
 
         $spiCreateStruct = new SPIBinaryFileCreateStruct();
         $spiCreateStruct->id = $id;
@@ -73,23 +74,57 @@ class LegacyDFSClusterTest extends TestCase
     }
 
     /**
-     * Exponential keeps the row of a file it deletes, with expired = 1.
+     * PostgreSQL ends the transaction of the caller when an INSERT meets a row.
      */
-    public function testCreateMakesAnExpiredFileValidAgain()
+    public function testCreateWritesAnExistingRowWithoutAnInsert()
     {
         $this->dbalMock
             ->expects($this->once())
-            ->method('prepare')
-            ->with($this->matchesRegularExpression('/ON DUPLICATE KEY UPDATE.*\bexpired\s*=\s*0\b/s'))
-            ->will($this->returnValue($this->createDbalStatementMock()));
+            ->method('update')
+            ->with('ezdfsfile', $this->callback(static function (array $values): bool {
+                return $values['expired'] === 0;
+            }))
+            ->willReturn(1);
+        $this->dbalMock
+            ->expects($this->never())
+            ->method('insert');
 
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    public function testCreateWritesTheRowOfAFasterProcess()
+    {
+        $this->dbalMock
+            ->expects($this->exactly(2))
+            ->method('update')
+            ->willReturnOnConsecutiveCalls(0, 1);
+        $this->dbalMock
+            ->expects($this->once())
+            ->method('insert')
+            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    public function testCreateFailsOnAnErrorOfTheDatabase()
+    {
+        $this->dbalMock
+            ->method('insert')
+            ->willThrowException(new DBALException('no space left'));
+
+        $this->expectException(\RuntimeException::class);
+        $this->handler->create($this->getCreateStruct());
+    }
+
+    private function getCreateStruct(): SPIBinaryFileCreateStruct
+    {
         $spiCreateStruct = new SPIBinaryFileCreateStruct();
         $spiCreateStruct->id = 'prefix/my/file.png';
         $spiCreateStruct->mimeType = 'image/png';
         $spiCreateStruct->size = 123;
         $spiCreateStruct->mtime = new DateTime('@1307155200');
 
-        $this->handler->create($spiCreateStruct);
+        return $spiCreateStruct;
     }
 
     /**
@@ -99,7 +134,7 @@ class LegacyDFSClusterTest extends TestCase
     {
         $this->dbalMock
             ->expects($this->never())
-            ->method('prepare');
+            ->method('insert');
 
         $spiCreateStruct = new SPIBinaryFileCreateStruct();
         $spiCreateStruct->id = 'prefix/my/file.png';
@@ -112,59 +147,30 @@ class LegacyDFSClusterTest extends TestCase
 
     public function testDelete()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(1));
-
         $this->dbalMock
             ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
+            ->method('delete')
+            ->with('ezdfsfile')
+            ->willReturn(1);
 
         $this->handler->delete('prefix/my/file.png');
     }
 
-    /**
-     * @expectedException \eZ\Publish\Core\IO\Exception\BinaryFileNotFoundException
-     */
     public function testDeleteNotFound()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(0));
-
         $this->dbalMock
             ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
+            ->method('delete')
+            ->with('ezdfsfile')
+            ->willReturn(0);
 
+        $this->expectException(BinaryFileNotFoundException::class);
         $this->handler->delete('prefix/my/file.png');
     }
 
     public function testLoad()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(1));
-
-        $statement
-            ->expects($this->once())
-            ->method('fetch')
-            ->will($this->returnValue(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]));
-
-        $this->dbalMock
-            ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
+        $this->setRow(['size' => 123, 'datatype' => 'image/png', 'mtime' => 1307155200]);
 
         $expectedSpiBinaryFile = new SPIBinaryFile();
         $expectedSpiBinaryFile->id = 'prefix/my/file.png';
@@ -178,56 +184,38 @@ class LegacyDFSClusterTest extends TestCase
         );
     }
 
-    /**
-     * @expectedException \eZ\Publish\Core\IO\Exception\BinaryFileNotFoundException
-     */
     public function testLoadNotFound()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(0));
+        $this->setRow(false);
 
-        $this->dbalMock
-            ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
-
+        $this->expectException(BinaryFileNotFoundException::class);
         $this->handler->load('prefix/my/file.png');
     }
 
     public function testExists()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(1));
-
-        $this->dbalMock
-            ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
+        $this->setRow(['name_hash' => md5('prefix/my/file.png')]);
 
         self::assertTrue($this->handler->exists('prefix/my/file.png'));
     }
 
     public function testExistsNot()
     {
-        $statement = $this->createDbalStatementMock();
-        $statement
-            ->expects($this->once())
-            ->method('rowCount')
-            ->will($this->returnValue(0));
+        $this->setRow(false);
 
+        self::assertFalse($this->handler->exists('prefix/my/file.png'));
+    }
+
+    /**
+     * The column is a boolean or a number, depending on who created the table, and PostgreSQL does not compare the two.
+     */
+    public function testExpiredIsReadAndNotComparedInTheQuery()
+    {
         $this->dbalMock
             ->expects($this->once())
-            ->method('prepare')
-            ->with($this->anything())
-            ->will($this->returnValue($statement));
+            ->method('fetchAssociative')
+            ->with($this->logicalNot($this->matchesRegularExpression('/WHERE.*expired/')))
+            ->willReturn(['name_hash' => md5('prefix/my/file.png'), 'expired' => 1]);
 
         self::assertFalse($this->handler->exists('prefix/my/file.png'));
     }
@@ -277,10 +265,13 @@ class LegacyDFSClusterTest extends TestCase
     }
 
     /**
-     * @return \PHPUnit\Framework\MockObject\MockObject
+     * @param array|false $row
      */
-    protected function createDbalStatementMock()
+    private function setRow($row)
     {
-        return $this->createMock(Statement::class);
+        $this->dbalMock
+            ->expects($this->once())
+            ->method('fetchAssociative')
+            ->willReturn($row);
     }
 }
