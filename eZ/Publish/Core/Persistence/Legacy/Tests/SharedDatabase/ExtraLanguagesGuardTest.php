@@ -100,6 +100,59 @@ final class ExtraLanguagesGuardTest extends TestCase
         yield 'enabled' => [ExtraLanguagesGuard::STATE_ENABLED];
     }
 
+    /**
+     * @dataProvider provideDatabases
+     *
+     * @param array<string, mixed> $first
+     * @param array<string, mixed> $second
+     */
+    public function testTheAnswerInTheCacheBelongsToOneDatabase(
+        array $first,
+        array $second,
+        bool $isSame
+    ): void {
+        $cache = new ArrayAdapter();
+        $this->assertRefuses(new ExtraLanguagesGuard($this->createConnection($first, 'enabled'), $cache));
+
+        // Another state shows whether the answer comes from the cache or from the database
+        $guard = new ExtraLanguagesGuard($this->createConnection($second, null), $cache);
+        $isSame ? $this->assertRefuses($guard) : $this->assertSaves($guard);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, mixed>, bool}>
+     */
+    public static function provideDatabases(): iterable
+    {
+        $url = 'mysql://%s@%s/%s';
+        yield 'another password in the URL' => [
+            ['url' => sprintf($url, 'user:one', 'db:3306', 'site')],
+            ['url' => sprintf($url, 'user:two', 'db:3306', 'site')],
+            true,
+        ];
+        yield 'another host in the URL' => [
+            ['url' => sprintf($url, 'user:one', 'db:3306', 'site')],
+            ['url' => sprintf($url, 'user:one', 'other:3306', 'site')],
+            false,
+        ];
+        yield 'another database in the URL' => [
+            ['url' => sprintf($url, 'user:one', 'db:3306', 'site')],
+            ['url' => sprintf($url, 'user:one', 'db:3306', 'shop')],
+            false,
+        ];
+        yield 'another file in the URL' => [['url' => 'sqlite:///one.db'], ['url' => 'sqlite:///two.db'], false];
+        yield 'another password' => [
+            ['host' => 'db', 'dbname' => 'site', 'password' => 'one'],
+            ['host' => 'db', 'dbname' => 'site', 'password' => 'two'],
+            true,
+        ];
+        yield 'another database with read replicas' => [
+            ['primary' => ['host' => 'db', 'dbname' => 'site']],
+            ['primary' => ['host' => 'db', 'dbname' => 'shop']],
+            false,
+        ];
+    }
+
     public function testBrokenCache(): void
     {
         $cache = $this->createMock(CacheItemPoolInterface::class);
@@ -183,6 +236,22 @@ final class ExtraLanguagesGuardTest extends TestCase
             return;
         }
         self::fail('Saving was not refused');
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function createConnection(
+        array $params,
+        ?string $state
+    ): Connection {
+        $database = $this->createDatabase($state);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getParams')->willReturn($params);
+        $connection->method('getSchemaManager')->willReturn($database->getSchemaManager());
+        $connection->method('fetchOne')->willReturnCallback([$database, 'fetchOne']);
+
+        return $connection;
     }
 
     private function createDatabase(?string $state): Connection
