@@ -874,9 +874,9 @@ class PermissionResolverTest extends BaseTest
      * Test for the lookupLimitations() method.
      *
      * @see \eZ\Publish\API\Repository\PermissionResolver::lookupLimitations()
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
-     * @depends \eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserNo
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
+     * @depends eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserNo
      */
     public function testLookupLimitationsForAnonymousUserHasNoAccess(): void
     {
@@ -918,9 +918,9 @@ class PermissionResolverTest extends BaseTest
      * Test for the lookupLimitations() method.
      *
      * @see \eZ\Publish\API\Repository\PermissionResolver::lookupLimitations()
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
-     * @depends \eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
+     * @depends eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
      */
     public function testLookupLimitationsForAdministratorUser(): void
     {
@@ -959,9 +959,9 @@ class PermissionResolverTest extends BaseTest
      * When one of policy pass then all limitation should be returned.
      *
      * @see \eZ\Publish\API\Repository\PermissionResolver::lookupLimitations()
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
-     * @depends \eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
+     * @depends eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
      *
      * @throws \eZ\Publish\API\Repository\Exceptions\BadStateException
      * @throws \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
@@ -1020,9 +1020,9 @@ class PermissionResolverTest extends BaseTest
      * When one of policy pass then only filtered limitation should be returned.
      *
      * @see \eZ\Publish\API\Repository\PermissionResolver::lookupLimitations()
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
-     * @depends \eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
-     * @depends \eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetUserService
+     * @depends eZ\Publish\API\Repository\Tests\RepositoryTest::testGetContentService
+     * @depends eZ\Publish\API\Repository\Tests\PermissionResolverTest::testHasAccessForCurrentUserYes
      *
      * @throws \eZ\Publish\API\Repository\Exceptions\BadStateException
      * @throws \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException

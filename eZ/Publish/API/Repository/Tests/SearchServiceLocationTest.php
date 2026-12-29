@@ -352,7 +352,7 @@ class SearchServiceLocationTest extends BaseTest
 
     /**
      * @covers \eZ\Publish\API\Repository\SearchService::findLocations
-     * @depends \eZ\Publish\API\Repository\Tests\SearchServiceLocationTest::testNonPrintableUtf8Characters
+     * @depends eZ\Publish\API\Repository\Tests\SearchServiceLocationTest::testNonPrintableUtf8Characters
      */
     public function testEscapedNonPrintableUtf8Characters(): void
     {

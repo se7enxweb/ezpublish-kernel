@@ -764,7 +764,7 @@ class TrashServiceTest extends BaseTrashServiceTest
      * Test for the findTrashItems() method.
      *
      * @see \eZ\Publish\API\Repository\TrashService::findTrashItems()
-     * @depends \eZ\Publish\API\Repository\Tests\TrashServiceTest::testFindTrashItems
+     * @depends eZ\Publish\API\Repository\Tests\TrashServiceTest::testFindTrashItems
      */
     public function testFindTrashItemsLimitedAccess()
     {
