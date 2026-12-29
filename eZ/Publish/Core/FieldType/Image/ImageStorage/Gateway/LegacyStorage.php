@@ -11,6 +11,7 @@ use eZ\Publish\Core\IO\UrlRedecoratorInterface;
 use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use eZ\Publish\Core\FieldType\Image\ImageStorage\Gateway;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * @deprecated since 6.11. Use {@see \eZ\Publish\Core\FieldType\Image\ImageStorage\Gateway\DoctrineStorage} instead.
@@ -189,7 +190,7 @@ class LegacyStorage extends Gateway
                 ),
                 $deleteQuery->expr->like(
                     $connection->quoteColumn('filepath'),
-                    $deleteQuery->bindValue($path . '%')
+                    $deleteQuery->bindValue(LikePattern::escape($path) . '%') . ' ESCAPE ' . LikePattern::ESCAPE
                 )
             )
         );
@@ -292,7 +293,7 @@ class LegacyStorage extends Gateway
                 ),
                 $selectQuery->expr->like(
                     $connection->quoteColumn('filepath'),
-                    $selectQuery->bindValue($path . '%')
+                    $selectQuery->bindValue(LikePattern::escape($path) . '%') . ' ESCAPE ' . LikePattern::ESCAPE
                 )
             )
         );

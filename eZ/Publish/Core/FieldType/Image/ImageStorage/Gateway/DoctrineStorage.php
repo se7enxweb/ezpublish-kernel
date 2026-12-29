@@ -12,6 +12,7 @@ use Doctrine\DBAL\ParameterType;
 use DOMDocument;
 use eZ\Publish\Core\FieldType\Image\ImageStorage\Gateway;
 use eZ\Publish\Core\IO\UrlRedecoratorInterface;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use PDO;
 
@@ -212,12 +213,13 @@ class DoctrineStorage extends Gateway
                     ),
                     $deleteQuery->expr()->like(
                         $this->connection->quoteIdentifier('filepath'),
-                        ':likePath'
+                        ':likePath',
+                        LikePattern::ESCAPE
                     )
                 )
             )
             ->setParameter(':fieldId', $fieldId, PDO::PARAM_INT)
-            ->setParameter(':likePath', $path . '%')
+            ->setParameter(':likePath', LikePattern::escape($path) . '%')
         ;
 
         $deleteQuery->execute();

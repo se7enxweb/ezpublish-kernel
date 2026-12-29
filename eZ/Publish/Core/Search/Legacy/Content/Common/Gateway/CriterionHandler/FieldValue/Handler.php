@@ -10,6 +10,7 @@ use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
 use eZ\Publish\API\Repository\Values\Content\Query\Criterion;
 use eZ\Publish\API\Repository\Values\Content\Query\Criterion\Operator as CriterionOperator;
 use eZ\Publish\Core\Persistence\Database\SelectQuery;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 use eZ\Publish\Core\Persistence\TransformationProcessor;
 use RuntimeException;
 
@@ -111,14 +112,18 @@ abstract class Handler
                         "and is deprecated for removal in 8.0. Please use '*' like in FullText, works across engines",
                         E_USER_DEPRECATED
                     );
-                    $value = $this->lowerCase($criterion->value);
-                } else {
-                    $value = str_replace('*', '%', $this->prepareLikeString($criterion->value));
+                    $filter = $query->expr->like(
+                        $column,
+                        $query->bindValue($this->lowerCase($criterion->value))
+                    );
+                    break;
                 }
 
                 $filter = $query->expr->like(
                     $column,
-                    $query->bindValue($value)
+                    $query->bindValue(
+                        LikePattern::fromWildcards($this->lowerCase($criterion->value))
+                    ) . ' ESCAPE ' . LikePattern::ESCAPE
                 );
                 break;
 
@@ -126,8 +131,8 @@ abstract class Handler
                 $filter = $query->expr->like(
                     $column,
                     $query->bindValue(
-                        '%' . $this->prepareLikeString($criterion->value) . '%'
-                    )
+                        '%' . LikePattern::escape($this->lowerCase($criterion->value)) . '%'
+                    ) . ' ESCAPE ' . LikePattern::ESCAPE
                 );
                 break;
 
@@ -142,6 +147,8 @@ abstract class Handler
      * Returns the given $string prepared for use in SQL LIKE clause.
      *
      * LIKE clause wildcards '%' and '_' contained in the given $string will be escaped.
+     *
+     * @deprecated escapes with a backslash, which only MySQL and PostgreSQL understand. Use {@see LikePattern} instead.
      *
      * @param $string
      *

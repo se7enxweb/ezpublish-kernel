@@ -14,6 +14,7 @@ use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use eZ\Publish\Core\Persistence\TransformationProcessor;
 use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
 use eZ\Publish\Core\Persistence\Database\SelectQuery;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * Full text criterion handler.
@@ -157,7 +158,7 @@ class FullText extends CriterionHandler
              $token[0] === '*') {
             return $query->expr->like(
                 $this->dbHandler->quoteColumn('word'),
-                $query->bindValue('%' . substr($token, 1))
+                $query->bindValue('%' . LikePattern::escape(substr($token, 1))) . ' ESCAPE ' . LikePattern::ESCAPE
             );
         }
 
@@ -165,7 +166,7 @@ class FullText extends CriterionHandler
              $token[strlen($token) - 1] === '*') {
             return $query->expr->like(
                 $this->dbHandler->quoteColumn('word'),
-                $query->bindValue(substr($token, 0, -1) . '%')
+                $query->bindValue(LikePattern::escape(substr($token, 0, -1)) . '%') . ' ESCAPE ' . LikePattern::ESCAPE
             );
         }
 

@@ -32,13 +32,13 @@ class PatternTest extends CriterionHandlerTest
     public function testHandle()
     {
         $criterion = new Pattern('google.com');
-        $expected = 'url LIKE :pattern';
+        $expected = "url LIKE :pattern ESCAPE '!'";
 
         $expr = $this->createMock(Expression::class);
         $expr
             ->expects($this->once())
             ->method('like')
-            ->with('url', ':pattern')
+            ->with('url', ":pattern ESCAPE '!'")
             ->willReturn($expected);
 
         $query = $this->createMock(SelectQuery::class);
