@@ -10,11 +10,15 @@ on:
             - '7.5'
         paths:
             - 'eZ/Bundle/PlatformInstallerBundle/**'
+            - 'eZ/Bundle/EzPublishCoreBundle/Command/DeleteContentTranslationCommand.php'
+            - 'eZ/Bundle/EzPublishCoreBundle/Tests/Command/**'
             - 'tests/sqlite/**'
             - '.github/workflows/sqlite.yaml'
     pull_request:
         paths:
             - 'eZ/Bundle/PlatformInstallerBundle/**'
+            - 'eZ/Bundle/EzPublishCoreBundle/Command/DeleteContentTranslationCommand.php'
+            - 'eZ/Bundle/EzPublishCoreBundle/Tests/Command/**'
             - 'tests/sqlite/**'
             - '.github/workflows/sqlite.yaml'
     workflow_dispatch:
@@ -146,7 +150,7 @@ jobs:
                   php ../kernel/tests/sqlite/edit.php
                   php bin/console exponential:sqlite:repair-keys | grep 'nothing to repair'
 
-            - name: Tests of the installer and the command
+            - name: Tests of the installer and the commands
               run: |
                   cat > ../bootstrap.php <<'PHP'
                   <?php
@@ -155,3 +159,4 @@ jobs:
                   PHP
                   # the project keeps its programs in bin
                   bin/phpunit --no-configuration --bootstrap ../bootstrap.php ../kernel/eZ/Bundle/PlatformInstallerBundle/tests
+                  bin/phpunit --no-configuration --bootstrap ../bootstrap.php ../kernel/eZ/Bundle/EzPublishCoreBundle/Tests/Command
