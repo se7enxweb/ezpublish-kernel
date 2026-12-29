@@ -1,0 +1,73 @@
+name: Unit fault check
+on:
+    push:
+        branches: ['unit-faults-check']
+permissions:
+    contents: read
+jobs:
+    unit:
+        name: PHP ${{ matrix.php }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['7.4', '8.5']
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: intl, xsl, gd, curl, mbstring, pdo_sqlite, fileinfo
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+
+            - name: Install the packages
+              run: |
+                  php -r '$j = json_decode(file_get_contents("composer.json"), true); unset($j["config"]["platform"], $j["require-dev"]["friendsofphp/php-cs-fixer"], $j["require-dev"]["ezsystems/ezplatform-code-style"], $j["require-dev"]["ezsystems/behatbundle"]); file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
+                  if php -r 'exit(PHP_VERSION_ID >= 80000 ? 0 : 1);'; then export COMPOSER_IGNORE_PLATFORM_REQ=php+; fi
+                  composer update --no-progress --no-interaction
+
+            - name: Whole unit suite
+              run: |
+                  vendor/bin/phpunit -c phpunit.xml --verbose --log-junit unit.xml > unit.log 2>&1 || true
+                  tail -n 5 unit.log
+                  php .github/scripts/phpunit-skipped.php unit.log || true
+                  php .github/scripts/phpunit-result.php unit.xml
+
+            - name: Every test file on its own
+              if: failure()
+              run: |
+                  vendor/bin/phpunit -c phpunit.xml --list-tests-xml list.xml > /dev/null 2>&1 || true
+                  find eZ/Publish/Core eZ/Bundle eZ/Publish/SPI -name '*Test.php' -not -path '*/Tests/Integration/*' -not -path '*/Service/Integration/*' -not -path '*/Functional/*' | sort > files.txt
+                  mkdir -p single
+                  xargs -a files.txt -P 4 -I{} sh -c 'n=$(echo "{}" | tr / _); vendor/bin/phpunit -c phpunit.xml "{}" > "single/$n.log" 2>&1 || true'
+                  grep -hE "PHP Fatal error" single/*.log | sort | uniq -c || true
+                  grep -lE "^(ERRORS|FAILURES)!" single/*.log || true
+                  grep -hE -A6 "^[0-9]+\) " $(grep -lE "^(ERRORS|FAILURES)!" single/*.log) /dev/null | head -400 || true
+
+            - name: The nine integration tests that were skipped
+              if: ${{ !cancelled() }}
+              run: |
+                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --verbose --log-junit nine.xml --filter 'PermissionResolverTest|RepositoryTest|TrashService|URLAliasService|SearchServiceLocationTest' > nine.log 2>&1 || true
+                  tail -n 5 nine.log
+                  php .github/scripts/phpunit-skipped.php nine.log || true
+                  php .github/scripts/phpunit-result.php nine.xml
+
+            - name: Version 1 of the routing bundle, with and without the correction
+              if: ${{ !cancelled() && matrix.php == '7.4' }}
+              run: |
+                  T=eZ/Bundle/EzPublishCoreBundle/Tests/Routing/JsRouting/ExposedRoutesExtractorTest.php
+                  C=eZ/Bundle/EzPublishCoreBundle/Routing/JsRouting/ExposedRoutesExtractor.php
+                  echo "version 2, new class"; vendor/bin/phpunit -c phpunit.xml $T
+                  git show abec5c007d09b56280610a657b763058a9558911:$C > old.php; cp $C new.php; cp old.php $C
+                  echo "version 2, old class"; if vendor/bin/phpunit -c phpunit.xml $T; then echo UNEXPECTED; exit 1; fi
+                  cp new.php $C
+                  composer require --no-progress --no-interaction -W "se7enxweb/friendsofsymfony-jsrouting-bundle:^1.6.6"
+                  composer show se7enxweb/friendsofsymfony-jsrouting-bundle | grep -E '^versions'
+                  echo "version 1, new class"; vendor/bin/phpunit -c phpunit.xml $T
