@@ -10,6 +10,7 @@ use eZ\Publish\API\Repository\Values\URL\Query\Criterion;
 use eZ\Publish\Core\Persistence\Legacy\URL\Query\CriteriaConverter;
 use eZ\Publish\Core\Persistence\Legacy\URL\Query\CriterionHandler;
 use eZ\Publish\Core\Persistence\Database\SelectQuery;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 
 class Pattern implements CriterionHandler
 {
@@ -29,7 +30,7 @@ class Pattern implements CriterionHandler
         /** @var Criterion\Pattern $criterion */
         return $query->expr->like(
             'url',
-            $query->bindValue('%' . $criterion->pattern . '%')
+            $query->bindValue('%' . LikePattern::escape($criterion->pattern) . '%') . ' ESCAPE ' . LikePattern::ESCAPE
         );
     }
 }

@@ -11,6 +11,7 @@ use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\FieldV
 use eZ\Publish\API\Repository\Values\Content\Query\Criterion;
 use eZ\Publish\Core\Persistence\TransformationProcessor;
 use eZ\Publish\Core\Persistence\Database\SelectQuery;
+use eZ\Publish\Core\Persistence\Doctrine\LikePattern;
 
 /**
  * Content locator gateway implementation using the DoctrineDatabase.
@@ -53,57 +54,60 @@ class Collection extends Handler
      */
     public function handle(SelectQuery $query, Criterion $criterion, $column)
     {
-        $singleValueExpr = 'eq';
-
         switch ($criterion->operator) {
             case Criterion\Operator::LIKE:
-                if (strpos($criterion->value, '%') !== false) {
-                    // @deprecated In 6.13.x/7.3.x and higher, to be removed in 8.0
-                    @trigger_error(
-                        "Usage of '%' in Operator::LIKE criteria with Legacy Search Engine was never intended, " .
-                        "and is deprecated for removal in 8.0. Please use '*' like in FullText, works across engines",
-                        E_USER_DEPRECATED
-                    );
-                    $value = $this->lowerCase($criterion->value);
-                } else {
-                    // Allow usage of * as wildcards in ::LIKE
-                    $value = str_replace('*', '%', $this->prepareLikeString($criterion->value));
-                }
-                $singleValueExpr = 'like';
-                // No break here, rest is handled by shared code with ::CONTAINS below
-
             case Criterion\Operator::CONTAINS:
-                $value = isset($value) ? $value : $this->prepareLikeString($criterion->value);
+                $value = $this->lowerCase($criterion->value);
                 $quotedColumn = $this->dbHandler->quoteColumn($column);
+                $separator = LikePattern::escape($this->separator);
+                $escape = ' ESCAPE ' . LikePattern::ESCAPE;
+
+                if ($criterion->operator === Criterion\Operator::CONTAINS) {
+                    $pattern = LikePattern::escape($value);
+                    // Compared with the value itself: "=" knows no escape character
+                    $isSingleValue = $query->expr->eq(
+                        $quotedColumn,
+                        $query->bindValue($value, null, \PDO::PARAM_STR)
+                    );
+                } else {
+                    if (strpos($value, '%') !== false) {
+                        // @deprecated In 6.13.x/7.3.x and higher, to be removed in 8.0
+                        @trigger_error(
+                            "Usage of '%' in Operator::LIKE criteria with Legacy Search Engine was never intended, " .
+                            "and is deprecated for removal in 8.0. Please use '*' like in FullText, works across engines",
+                            E_USER_DEPRECATED
+                        );
+                        $pattern = $value;
+                        $separator = $this->separator;
+                        $escape = '';
+                    } else {
+                        // Allow usage of * as wildcards in ::LIKE
+                        $pattern = LikePattern::fromWildcards($value);
+                    }
+                    $isSingleValue = $query->expr->like(
+                        $quotedColumn,
+                        $query->bindValue($pattern, null, \PDO::PARAM_STR) . $escape
+                    );
+                }
+
                 $filter = $query->expr->lOr(
                     [
-                        $query->expr->$singleValueExpr(
+                        $isSingleValue,
+                        $query->expr->like(
                             $quotedColumn,
-                            $query->bindValue($value, null, \PDO::PARAM_STR)
+                            $query->bindValue('%' . $separator . $pattern, null, \PDO::PARAM_STR) . $escape
+                        ),
+                        $query->expr->like(
+                            $quotedColumn,
+                            $query->bindValue($pattern . $separator . '%', null, \PDO::PARAM_STR) . $escape
                         ),
                         $query->expr->like(
                             $quotedColumn,
                             $query->bindValue(
-                                '%' . $this->separator . $value,
+                                '%' . $separator . $pattern . $separator . '%',
                                 null,
                                 \PDO::PARAM_STR
-                            )
-                        ),
-                        $query->expr->like(
-                            $quotedColumn,
-                            $query->bindValue(
-                                $value . $this->separator . '%',
-                                null,
-                                \PDO::PARAM_STR
-                            )
-                        ),
-                        $query->expr->like(
-                            $quotedColumn,
-                            $query->bindValue(
-                                '%' . $this->separator . $value . $this->separator . '%',
-                                null,
-                                \PDO::PARAM_STR
-                            )
+                            ) . $escape
                         ),
                     ]
                 );
