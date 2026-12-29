@@ -23,7 +23,7 @@ class ImageTest extends AbstractParserTestCase
         }
     }
 
-    protected function getMinimalConfiguration()
+    protected function getMinimalConfiguration(): array
     {
         $this->config = Yaml::parse(file_get_contents(__DIR__ . '/../../Fixtures/ezpublish_image.yml'));
         $this->config += [
@@ -36,7 +36,7 @@ class ImageTest extends AbstractParserTestCase
         return $this->config;
     }
 
-    protected function getContainerExtensions()
+    protected function getContainerExtensions(): array
     {
         return [
             new EzPublishCoreExtension([new Image()]),

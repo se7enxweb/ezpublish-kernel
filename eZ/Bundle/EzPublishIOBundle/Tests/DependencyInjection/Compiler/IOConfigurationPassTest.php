@@ -32,7 +32,7 @@ class IOConfigurationPassTest extends AbstractCompilerPassTestCase
         $this->container->setDefinition('ezpublish.core.io.metadata_handler.factory', new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $this->metadataConfigurationFactoryMock = $this->createMock(ConfigurationFactory::class);
         $this->binarydataConfigurationFactoryMock = $this->createMock(ConfigurationFactory::class);

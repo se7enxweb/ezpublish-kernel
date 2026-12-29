@@ -20,7 +20,7 @@ class DataCollectorPassTest extends AbstractCompilerPassTestCase
         $this->setDefinition('ezpublish_debug.data_collector', new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new DataCollectorPass());
     }

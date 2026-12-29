@@ -23,14 +23,14 @@ class IOTest extends AbstractParserTestCase
         $this->container->setParameter('ezsettings.ezdemo_site.var_dir', 'var/ezdemo_site');
     }
 
-    protected function getContainerExtensions()
+    protected function getContainerExtensions(): array
     {
         return [
             new EzPublishCoreExtension([new IO(new ComplexSettingParser())]),
         ];
     }
 
-    protected function getMinimalConfiguration()
+    protected function getMinimalConfiguration(): array
     {
         return $this->minimalConfig = Yaml::parse(file_get_contents(__DIR__ . '/../../Fixtures/ezpublish_minimal.yml'));
     }

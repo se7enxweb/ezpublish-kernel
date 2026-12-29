@@ -21,7 +21,7 @@ class ExternalStorageRegistryPassTest extends AbstractCompilerPassTestCase
         $this->setDefinition('ezpublish.persistence.external_storage_registry.factory', new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new ExternalStorageRegistryPass());
     }
