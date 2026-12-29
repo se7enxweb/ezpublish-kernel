@@ -55,6 +55,12 @@ services:
             - "@ezpublish.api.storage_engine.legacy.connection"
         lazy: true
 
+    ezpublish.persistence.legacy.extra_languages_guard:
+        class: eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard
+        arguments:
+            - '@ezpublish.api.storage_engine.legacy.connection'
+            - '@?ezpublish.cache_pool'
+
     ezpublish.api.storage_engine.legacy.connection:
         class: "%ezpublish.persistence.connection.class%"
         factory: "%ezpublish.api.storage_engine.legacy.dbhandler.class%::createConnectionFromDSN"
