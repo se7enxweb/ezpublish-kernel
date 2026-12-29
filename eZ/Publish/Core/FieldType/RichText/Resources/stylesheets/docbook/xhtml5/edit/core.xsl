@@ -53,7 +53,10 @@
           <xsl:value-of select="@language"/>
         </xsl:attribute>
       </xsl:if>
-      <xsl:value-of select="./text()"/>
+      <!-- The text can consist of several parts and be inside of other elements. Settings and rendered content are no text. -->
+      <xsl:for-each select=".//text()[not(ancestor::docbook:ezconfig or ancestor::ezpayload)]">
+        <xsl:value-of select="."/>
+      </xsl:for-each>
     </xsl:element>
   </xsl:template>
 
