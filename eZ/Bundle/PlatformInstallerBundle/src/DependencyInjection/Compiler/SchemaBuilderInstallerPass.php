@@ -9,8 +9,10 @@ declare(strict_types=1);
 namespace EzSystems\PlatformInstallerBundle\DependencyInjection\Compiler;
 
 use EzSystems\DoctrineSchema\API\Builder\SchemaBuilder;
+use EzSystems\PlatformInstallerBundle\Command\RepairSqliteKeysCommand;
 use EzSystems\PlatformInstallerBundle\Installer\CoreInstaller;
 use EzSystems\PlatformInstallerBundle\Installer\DbBasedInstaller;
+use EzSystems\PlatformInstallerBundle\Sqlite\KeyRepair;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -40,6 +42,9 @@ class SchemaBuilderInstallerPass implements CompilerPassInterface
     {
         if (!$container->hasAlias(SchemaBuilder::class)) {
             $container->removeDefinition(CoreInstaller::class);
+            // need the declared schema as well
+            $container->removeDefinition(RepairSqliteKeysCommand::class);
+            $container->removeDefinition(KeyRepair::class);
             @trigger_error(
                 sprintf(
                     'Using eZ Platform Installer Bundle without enabling Doctrine Schema Bundle (%s) ' .

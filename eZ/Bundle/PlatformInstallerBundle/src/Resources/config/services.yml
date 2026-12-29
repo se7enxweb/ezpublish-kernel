@@ -47,3 +47,15 @@ services:
             - '@ezpublish.api.repository_configuration_provider'
         tags:
             - { name: console.command, command: ezplatform:install }
+
+    EzSystems\PlatformInstallerBundle\Sqlite\KeyRepair:
+        public: false
+        arguments:
+            $connection: '@ezpublish.persistence.connection'
+            $schemaBuilder: '@EzSystems\DoctrineSchema\API\Builder\SchemaBuilder'
+
+    EzSystems\PlatformInstallerBundle\Command\RepairSqliteKeysCommand:
+        arguments:
+            $keyRepair: '@EzSystems\PlatformInstallerBundle\Sqlite\KeyRepair'
+        tags:
+            - { name: console.command, command: 'exponential:sqlite:repair-keys' }

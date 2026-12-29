@@ -38,6 +38,26 @@ class CoreInstaller extends DbBasedInstaller implements Installer
     }
 
     /**
+     * Exponential up to 6.0.14 inserts a row without its id and numbers it right after that, in the same transaction.
+     * SQLite numbers rows itself only if the id is the whole key, so in the other tables the id must not be mandatory,
+     * as in Exponential's own schema.
+     */
+    private function allowRowsWithoutId(Schema $schema): void
+    {
+        foreach ($schema->getTables() as $table) {
+            $primaryKey = $table->hasPrimaryKey() ? $table->getPrimaryKey() : null;
+            if ($primaryKey === null || count($primaryKey->getColumns()) < 2) {
+                continue;
+            }
+            foreach ($table->getColumns() as $column) {
+                if ($column->getAutoincrement()) {
+                    $column->setNotnull(false);
+                }
+            }
+        }
+    }
+
+    /**
      * Import Schema using event-driven Schema Builder API from eZ Systems DoctrineSchema Bundle.
      *
      * If you wish to extend schema, implement your own EventSubscriber
@@ -58,6 +78,9 @@ class CoreInstaller extends DbBasedInstaller implements Installer
         // composite-PK tables first, producing the correct PRIMARY KEY(id, version) DDL.
         if ($databasePlatform instanceof SqlitePlatform && !($databasePlatform instanceof SqliteDbPlatform)) {
             $databasePlatform = new SqliteDbPlatform();
+        }
+        if ($databasePlatform instanceof SqlitePlatform) {
+            $this->allowRowsWithoutId($schema);
         }
         $queries = array_merge(
             $this->getDropSqlStatementsForExistingSchema($schema, $databasePlatform),
