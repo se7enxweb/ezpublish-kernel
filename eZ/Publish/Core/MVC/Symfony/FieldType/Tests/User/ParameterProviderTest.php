@@ -47,7 +47,8 @@ class ParameterProviderTest extends TestCase
     public function testGetViewParameters(): void
     {
         $passwordExpiresIn = 14;
-        $passwordExpiresAt = (new DateTimeImmutable())->add(new DateInterval('P14D'));
+        // One hour more, because a moment passes until the days are counted
+        $passwordExpiresAt = (new DateTimeImmutable())->add(new DateInterval('P14DT1H'));
 
         $this->userService
             ->method('getPasswordInfo')

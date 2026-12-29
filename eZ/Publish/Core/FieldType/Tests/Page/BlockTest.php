@@ -48,6 +48,11 @@ class BlockTest extends TestCase
         ];
 
         $block = $this->getBlock($properties);
-        $this->assertSame($properties, $block->getState());
+        $state = $block->getState();
+
+        // PHP 8.1 and newer return the properties of the parent class first
+        ksort($properties);
+        ksort($state);
+        $this->assertSame($properties, $state);
     }
 }
