@@ -206,8 +206,8 @@ class DoctrineDatabaseTest extends TestCase
 
         // after the place was chosen and before the language is stored
         $connection->executeStatement(
-            'CREATE TRIGGER another_administrator BEFORE INSERT ON ' . 'ezcontent_language' . " WHEN NEW.locale = 'de-DE' "
-            . 'BEGIN INSERT INTO ' . 'ezcontent_language' . " (id, locale, name, disabled) VALUES (NEW.id, 'fre-FR', 'French', 0); END"
+            'CREATE TRIGGER another_administrator BEFORE INSERT ON ezcontent_language WHEN NEW.locale = \'de-DE\' '
+            . "BEGIN INSERT INTO ezcontent_language (id, locale, name, disabled) VALUES (NEW.id, 'fre-FR', 'French', 0); END"
         );
 
         try {
