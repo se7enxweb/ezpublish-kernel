@@ -149,4 +149,5 @@ jobs:
                   $loader = require getcwd() . '/vendor/autoload.php';
                   $loader->addPsr4('EzSystems\\PlatformInstallerBundleTests\\', dirname(getcwd()) . '/kernel/eZ/Bundle/PlatformInstallerBundle/tests');
                   PHP
-                  vendor/bin/phpunit --no-configuration --bootstrap ../bootstrap.php ../kernel/eZ/Bundle/PlatformInstallerBundle/tests
+                  # the project keeps its programs in bin
+                  bin/phpunit --no-configuration --bootstrap ../bootstrap.php ../kernel/eZ/Bundle/PlatformInstallerBundle/tests
