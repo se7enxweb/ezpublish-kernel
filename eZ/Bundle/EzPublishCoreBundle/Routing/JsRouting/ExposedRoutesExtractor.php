@@ -9,6 +9,7 @@ namespace eZ\Bundle\EzPublishCoreBundle\Routing\JsRouting;
 use eZ\Publish\Core\MVC\Symfony\SiteAccess;
 use FOS\JsRoutingBundle\Extractor\ExposedRoutesExtractorInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Route;
 
 /**
  * Decorator of FOSJsRouting routes extractor.
@@ -83,8 +84,27 @@ class ExposedRoutesExtractor implements ExposedRoutesExtractorInterface
         return $this->innerExtractor->getResources();
     }
 
+    /**
+     * Part of the interface in version 1 of the bundle.
+     */
     public function getExposedRoutes()
     {
         return $this->innerExtractor->getExposedRoutes();
+    }
+
+    /**
+     * Part of the interface since version 2.5 of the bundle.
+     */
+    public function getPort()
+    {
+        return $this->innerExtractor->getPort();
+    }
+
+    /**
+     * Part of the interface since version 2 of the bundle.
+     */
+    public function isRouteExposed(Route $route, $name)
+    {
+        return $this->innerExtractor->isRouteExposed($route, $name);
     }
 }
