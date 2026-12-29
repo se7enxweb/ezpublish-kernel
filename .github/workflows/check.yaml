@@ -1,0 +1,58 @@
+name: Unit fault check
+on:
+    push:
+        branches: ['unit-faults-check']
+permissions:
+    contents: read
+jobs:
+    unit:
+        name: PHP ${{ matrix.php }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['7.4', '8.5']
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: intl, xsl, gd, curl, mbstring, pdo_sqlite, fileinfo
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+
+            - name: Install the packages
+              run: |
+                  php -r '$j = json_decode(file_get_contents("composer.json"), true); unset($j["config"]["platform"], $j["require-dev"]["friendsofphp/php-cs-fixer"], $j["require-dev"]["ezsystems/ezplatform-code-style"], $j["require-dev"]["ezsystems/behatbundle"]); file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
+                  if php -r 'exit(PHP_VERSION_ID >= 80000 ? 0 : 1);'; then export COMPOSER_IGNORE_PLATFORM_REQ=php+; fi
+                  composer update --no-progress --no-interaction
+
+            - name: Both product faults, without and with the correction
+              run: |
+                  dpkg -l | grep -E ' libxml2| libxslt1' || true
+                  php -r 'echo PHP_VERSION, " libxml ", LIBXML_DOTTED_VERSION, "\n"; $d = new DOMDocument(); $d->load("eZ/Publish/Core/FieldType/Tests/RichText/Converter/Xslt/_fixtures/docbook/033-programlisting.xml"); foreach ($d->getElementsByTagName("programlisting")->item(0)->childNodes as $n) { echo get_class($n), ": ", $n->nodeValue, "\n"; }'
+                  try() { vendor/bin/phpunit -c phpunit.xml "$1" 2>&1 | tail -n 45 || true; }
+                  T1=eZ/Publish/Core/REST/Server/Tests/Input/Parser/FacetBuilder/FacetBuilderParserTest.php
+                  T2=eZ/Publish/Core/FieldType/Tests/RichText/Converter/Xslt/DocbookToXhtml5EditTest.php
+                  T3=eZ/Publish/Core/FieldType/Tests/RichText/Converter/Xslt/DocbookToXhtml5OutputTest.php
+                  git checkout 1c64bdd2320e5eeec9e2c0018e0ca86d312f769e -- eZ/Publish/Core/REST/Server/Input/Parser/FacetBuilder/FieldParser.php eZ/Publish/Core/FieldType/RichText/Resources/stylesheets/docbook/xhtml5/edit/core.xsl eZ/Publish/Core/FieldType/RichText/Resources/stylesheets/docbook/xhtml5/output/core.xsl
+                  echo "##### WITHOUT"; try $T1; try $T2; try $T3
+                  git checkout a8b2811f13f1ebe968c5103b8a8322db9b8a9920 -- eZ/Publish/Core/REST/Server/Input/Parser/FacetBuilder/FieldParser.php eZ/Publish/Core/FieldType/RichText/Resources/stylesheets/docbook/xhtml5/edit/core.xsl eZ/Publish/Core/FieldType/RichText/Resources/stylesheets/docbook/xhtml5/output/core.xsl
+                  echo "##### WITH"; try $T1; try $T2; try $T3
+
+            - name: ImageMagick
+              run: command -v convert || { sudo apt-get update -q; sudo apt-get install -y -q imagemagick; }
+
+            - name: Whole unit suite
+              run: |
+                  imagemagickConvertPath=$(command -v convert) php -d variables_order=EGPCS vendor/bin/phpunit -c phpunit.xml --verbose --log-junit unit.xml > unit.log 2>&1 || true
+                  tail -n 5 unit.log
+                  php .github/scripts/phpunit-skipped.php unit.log || true
+                  php .github/scripts/phpunit-result.php unit.xml
+
