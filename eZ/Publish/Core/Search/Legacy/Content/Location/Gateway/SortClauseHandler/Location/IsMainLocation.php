@@ -44,10 +44,10 @@ class IsMainLocation extends SortClauseHandler
         $query
             ->select(
                 $query->alias(
-                    $query->expr->eq(
+                    'CASE WHEN ' . $query->expr->eq(
                         $this->dbHandler->quoteColumn('node_id', 'ezcontentobject_tree'),
                         $this->dbHandler->quoteColumn('main_node_id', 'ezcontentobject_tree')
-                    ),
+                    ) . ' THEN 1 ELSE 0 END',
                     $column = $this->getSortColumnName($number)
                 )
             );
