@@ -1298,6 +1298,7 @@ class SearchServiceTest extends BaseTest
         $query = new Query(
             [
                 'query' => new Criterion\IsFieldEmpty('subtitle'),
+                'sortClauses' => [new SortClause\ContentId()],
             ]
         );
 
