@@ -40,9 +40,10 @@ class FieldParser extends BaseParser
         ];
 
         if (isset($data['Field']['sort'])) {
-            $type = $data['Field']['sort'];
+            // Names in lowercase were never refused
+            $type = is_string($data['Field']['sort']) ? strtoupper($data['Field']['sort']) : null;
 
-            if (!in_array($type, $sortType)) {
+            if ($type === null || !isset($sortType[$type])) {
                 throw new Exceptions\Parser('<Field> unknown sort type (supported: ' . implode(', ', array_keys($sortType)) . ')');
             }
 

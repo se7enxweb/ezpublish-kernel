@@ -73,7 +73,7 @@ final class RemoteIdentifierMapperTest extends TestCase
     {
         yield 'numeric id' => [
             new Field('id', 1, new IdentifierField()),
-            1,
+            '1',
         ];
 
         yield 'remote_id md5' => [

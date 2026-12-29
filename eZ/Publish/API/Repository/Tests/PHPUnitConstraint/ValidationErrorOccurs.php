@@ -24,7 +24,10 @@ class ValidationErrorOccurs extends AbstractPHPUnitConstraint
      */
     public function __construct($expectedValidationErrorMessage)
     {
-        parent::__construct();
+        // Only the constraints of PHPUnit 7 have a constructor
+        if (method_exists(AbstractPHPUnitConstraint::class, '__construct')) {
+            parent::__construct();
+        }
 
         $this->expectedValidationErrorMessage = $expectedValidationErrorMessage;
     }

@@ -20,7 +20,7 @@ class URLHandlerPassTest extends AbstractCompilerPassTestCase
         $this->setDefinition('ezpublish.url_checker.handler_registry', new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new URLHandlerPass());
     }

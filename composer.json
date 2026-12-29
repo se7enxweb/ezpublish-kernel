@@ -43,8 +43,8 @@
         "jenner/simple_fork": "^1.2",
         "friendsofphp/php-cs-fixer": "^2.16.2",
         "ezsystems/ezplatform-code-style": "^0.1",
-        "phpunit/phpunit": "^7.5",
-        "matthiasnoback/symfony-dependency-injection-test": "~3.0",
+        "phpunit/phpunit": "^7.5 || ^8.5",
+        "matthiasnoback/symfony-dependency-injection-test": "~3.0 || ^4.1",
         "symfony/assetic-bundle": "~2.8.2",
         "ezsystems/behatbundle": "^6.4"
     },
@@ -76,6 +76,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "EzSystems\\PlatformInstallerBundleTests\\": "eZ/Bundle/PlatformInstallerBundle/tests",
             "Ibexa\\Tests\\Bundle\\Core\\": "tests/bundle/Core",
             "Ibexa\\Tests\\Bundle\\Debug\\": "tests/bundle/Debug",
             "Ibexa\\Tests\\Bundle\\IO\\": "tests/bundle/IO",

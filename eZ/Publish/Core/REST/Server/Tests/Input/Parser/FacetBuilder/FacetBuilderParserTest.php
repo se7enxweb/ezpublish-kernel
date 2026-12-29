@@ -15,6 +15,7 @@ use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\LocationFacetBui
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\SectionFacetBuilder;
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\TermFacetBuilder;
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\UserFacetBuilder;
+use eZ\Publish\Core\REST\Common\Exceptions\Parser;
 use eZ\Publish\Core\REST\Server\Input\Parser\Criterion\LocationId;
 
 class FacetBuilderParserTest extends FacetBuilderBaseTest
@@ -102,6 +103,64 @@ class FacetBuilderParserTest extends FacetBuilderBaseTest
         ]);
 
         $this->assertEquals($expectedQuery, $result);
+    }
+
+    public function getSortTypes(): iterable
+    {
+        yield 'COUNT_ASC' => ['COUNT_ASC', FieldFacetBuilder::COUNT_ASC];
+        yield 'COUNT_DESC' => ['COUNT_DESC', FieldFacetBuilder::COUNT_DESC];
+        yield 'TERM_ASC' => ['TERM_ASC', FieldFacetBuilder::TERM_ASC];
+        yield 'TERM_DESC' => ['TERM_DESC', FieldFacetBuilder::TERM_DESC];
+        yield 'lowercase' => ['term_desc', FieldFacetBuilder::TERM_DESC];
+    }
+
+    /**
+     * @dataProvider getSortTypes
+     */
+    public function testFieldFacetBuilderKnowsTheSortType(string $name, int $expectedSortType): void
+    {
+        $query = $this->parseFieldFacet($name);
+
+        self::assertSame($expectedSortType, $query->facetBuilders[0]->sort);
+    }
+
+    public function getWrongSortTypes(): iterable
+    {
+        yield 'unknown name' => ['UNKNOWN'];
+        yield 'empty' => [''];
+        yield 'number' => [1];
+        yield 'number as text' => ['1'];
+        yield 'list' => [['COUNT_ASC']];
+    }
+
+    /**
+     * @dataProvider getWrongSortTypes
+     */
+    public function testFieldFacetBuilderRefusesWrongSortType($sortType): void
+    {
+        try {
+            $this->parseFieldFacet($sortType);
+        } catch (Parser $e) {
+            self::assertStringContainsString('unknown sort type', $e->getPrevious()->getMessage());
+
+            return;
+        }
+        self::fail('The sort type should be refused');
+    }
+
+    private function parseFieldFacet($sortType): Query
+    {
+        return $this->getParser()->parse(
+            [
+                'Filter' => [],
+                'Criteria' => [],
+                'Query' => [],
+                'FacetBuilders' => [
+                    'Field' => ['fieldPaths' => ['description'], 'sort' => $sortType],
+                ],
+            ],
+            $this->getParsingDispatcher()
+        );
     }
 
     public function testQueryFieldFacetBuilder()

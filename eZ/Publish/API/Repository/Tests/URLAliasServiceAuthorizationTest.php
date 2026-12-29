@@ -14,7 +14,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      * Test for the createUrlAlias() method.
      *
      * @covers \eZ\Publish\API\Repository\URLAliasService::createUrlAlias()
-     * @depends \eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testCreateUrlAlias
+     * @depends eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testCreateUrlAlias
      */
     public function testCreateUrlAliasThrowsUnauthorizedException()
     {
@@ -46,7 +46,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      *
      * @covers \eZ\Publish\API\Repository\URLAliasService::createGlobalUrlAlias()
      * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     * @depends \eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testCreateGlobalUrlAlias
+     * @depends eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testCreateGlobalUrlAlias
      */
     public function testCreateGlobalUrlAliasThrowsUnauthorizedException()
     {
@@ -72,7 +72,7 @@ class URLAliasServiceAuthorizationTest extends BaseTest
      *
      * @covers \eZ\Publish\API\Repository\URLAliasService::removeAliases()
      * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     * @depends \eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testRemoveAliases
+     * @depends eZ\Publish\API\Repository\Tests\URLAliasServiceTest::testRemoveAliases
      */
     public function testRemoveAliasesThrowsUnauthorizedException()
     {

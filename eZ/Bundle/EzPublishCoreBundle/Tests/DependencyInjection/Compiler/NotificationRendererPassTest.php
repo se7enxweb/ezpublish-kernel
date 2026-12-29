@@ -26,7 +26,7 @@ class NotificationRendererPassTest extends AbstractCompilerPassTestCase
         $this->setDefinition(NotificationRendererPass::REGISTRY_DEFINITION_ID, new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new NotificationRendererPass());
     }

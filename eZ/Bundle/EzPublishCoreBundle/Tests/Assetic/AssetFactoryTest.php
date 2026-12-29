@@ -9,7 +9,7 @@ namespace eZ\Bundle\EzPublishCoreBundle\Tests\Assetic;
 use eZ\Bundle\EzPublishCoreBundle\Assetic\AssetFactory;
 use eZ\Publish\Core\MVC\ConfigResolverInterface;
 use eZ\Bundle\EzPublishCoreBundle\DependencyInjection\Configuration\SiteAccessAware\DynamicSettingParserInterface;
-use Symfony\Bundle\AsseticBundle\Tests\Factory\AssetFactoryTest as BaseTest;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -17,7 +17,7 @@ use Assetic\Asset\AssetCollectionInterface;
 use Assetic\Asset\AssetInterface;
 use ReflectionObject;
 
-class AssetFactoryTest extends BaseTest
+class AssetFactoryTest extends TestCase
 {
     /** @var \PHPUnit\Framework\MockObject\MockObject */
     private $configResolver;
@@ -27,7 +27,6 @@ class AssetFactoryTest extends BaseTest
 
     protected function setUp(): void
     {
-        parent::setUp();
         $this->configResolver = $this->createMock(ConfigResolverInterface::class);
         $this->parser = $this->createMock(DynamicSettingParserInterface::class);
     }

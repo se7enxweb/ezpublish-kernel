@@ -14,6 +14,7 @@ use FOS\JsRoutingBundle\Extractor\ExposedRoutesExtractorInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Route;
 
 /**
  * @covers \eZ\Bundle\EzPublishCoreBundle\Routing\JsRouting\ExposedRoutesExtractor
@@ -72,5 +73,22 @@ final class ExposedRoutesExtractorTest extends TestCase
         $extractor = new ExposedRoutesExtractor($innerExtractor, $requestStack);
 
         self::assertSame($expectedBaseUrl, $extractor->getBaseUrl());
+    }
+
+    public function testPortAndExposedRoutesComeFromTheInnerExtractor(): void
+    {
+        if (!method_exists(ExposedRoutesExtractorInterface::class, 'getPort')) {
+            self::markTestSkipped('Version 1 of the bundle does not ask for the port');
+        }
+
+        $route = new Route('/foo');
+        $innerExtractor = $this->createMock(ExposedRoutesExtractorInterface::class);
+        $innerExtractor->method('getPort')->willReturn('8080');
+        $innerExtractor->expects(self::once())->method('isRouteExposed')->with($route, 'foo')->willReturn(true);
+
+        $extractor = new ExposedRoutesExtractor($innerExtractor, new RequestStack());
+
+        self::assertSame('8080', $extractor->getPort());
+        self::assertTrue($extractor->isRouteExposed($route, 'foo'));
     }
 }

@@ -24,7 +24,7 @@ class PlaceholderProviderPassTest extends AbstractCompilerPassTestCase
         $this->setDefinition(PlaceholderProviderPass::REGISTRY_DEFINITION_ID, new Definition());
     }
 
-    protected function registerCompilerPass(ContainerBuilder $container)
+    protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new PlaceholderProviderPass());
     }

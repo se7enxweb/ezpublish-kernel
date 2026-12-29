@@ -24,7 +24,7 @@ abstract class FieldTypeHashGeneratorBaseTest extends TestCase
         $this->iniPrecisions = [ini_set('precision', 17), ini_set('serialize_precision', 17)];
     }
 
-    public function TearDown()
+    public function tearDown(): void
     {
         ini_set('precision', $this->iniPrecisions[0]);
         ini_set('serialize_precision', $this->iniPrecisions[1]);

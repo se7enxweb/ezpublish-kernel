@@ -730,7 +730,7 @@ class FieldNameResolverTest extends TestCase
     public function testGetIndexFieldNameNamedFieldThrowsRuntimeException()
     {
         $mockedFieldNameResolver = $this->getMockedFieldNameResolver(
-            ['getSortFieldName', 'getSearchableFieldMap', 'getFieldNames', 'getFieldTypes', 'getSortFieldName']
+            ['getSortFieldName', 'getSearchableFieldMap', 'getFieldNames', 'getFieldTypes']
         );
         $indexFieldType = $this->getIndexFieldTypeMock();
         $searchFieldTypeMock = $this->getSearchFieldTypeMock();
@@ -743,7 +743,8 @@ class FieldNameResolverTest extends TestCase
                 $this->returnValue($indexFieldType)
             );
 
-        $indexFieldType->expects($this->never())->method('getDefaultField');
+        $indexFieldType->expects($this->never())->method('getDefaultMatchField');
+        $indexFieldType->expects($this->never())->method('getDefaultSortField');
 
         $indexFieldType
             ->expects($this->once())
