@@ -73,6 +73,26 @@ class LegacyDFSClusterTest extends TestCase
     }
 
     /**
+     * Exponential keeps the row of a file it deletes, with expired = 1.
+     */
+    public function testCreateMakesAnExpiredFileValidAgain()
+    {
+        $this->dbalMock
+            ->expects($this->once())
+            ->method('prepare')
+            ->with($this->matchesRegularExpression('/ON DUPLICATE KEY UPDATE.*\bexpired\s*=\s*0\b/s'))
+            ->will($this->returnValue($this->createDbalStatementMock()));
+
+        $spiCreateStruct = new SPIBinaryFileCreateStruct();
+        $spiCreateStruct->id = 'prefix/my/file.png';
+        $spiCreateStruct->mimeType = 'image/png';
+        $spiCreateStruct->size = 123;
+        $spiCreateStruct->mtime = new DateTime('@1307155200');
+
+        $this->handler->create($spiCreateStruct);
+    }
+
+    /**
      * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
      */
     public function testCreateInvalidArgument()

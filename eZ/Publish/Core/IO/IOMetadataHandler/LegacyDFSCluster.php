@@ -73,7 +73,7 @@ INSERT INTO ezdfsfile
   VALUES (:name, :name_hash, :name_trunk, :mtime, :size, :scope, :datatype)
 ON DUPLICATE KEY UPDATE
   datatype=VALUES(datatype), scope=VALUES(scope), size=VALUES(size),
-  mtime=VALUES(mtime)
+  mtime=VALUES(mtime), expired=0
 SQL
             );
             $stmt->bindValue('name', $path);

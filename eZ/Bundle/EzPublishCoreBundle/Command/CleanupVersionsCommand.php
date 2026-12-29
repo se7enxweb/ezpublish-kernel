@@ -7,6 +7,7 @@
 namespace eZ\Bundle\EzPublishCoreBundle\Command;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Exception;
 use eZ\Bundle\EzPublishCoreBundle\ApiLoader\RepositoryConfigurationProvider;
 use eZ\Publish\API\Repository\Repository;
@@ -250,7 +251,8 @@ EOT
                 ->join('c', 'ezcontentclass', 'cl', 'cl.id = c.contentclass_id')
                 ->groupBy('c.id', 'v.status')
                 ->having('count(c.id) > :keep');
-        $query->setParameter('keep', $keep);
+        // As text, the number would be larger than every count on SQLite
+        $query->setParameter('keep', (int)$keep, ParameterType::INTEGER);
 
         if ($status !== self::VERSION_ALL) {
             $query->where('v.status = :status');
