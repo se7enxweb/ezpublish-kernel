@@ -368,7 +368,10 @@ EOT;
             $this->converter,
             $this->getXMLStringFromDateInterval($dateIntervalReference)
         );
-        self::assertEquals($dateIntervalReference, $generatedDateInterval);
+        // not the whole object: since PHP 8.2 it also holds the text it was created from
+        foreach (['y', 'm', 'd', 'h', 'i', 's', 'invert'] as $part) {
+            self::assertSame($dateIntervalReference->$part, $generatedDateInterval->$part, $part);
+        }
     }
 
     /**
