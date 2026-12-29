@@ -69,7 +69,8 @@ jobs:
                   cat > ../exponential.sh <<'SH'
                   # exponential.sh <run>: Exponential creates and edits, prints PASS or FAIL
                   php bin/console --siteaccess=legacy_admin ezpublish:legacy:script "$GITHUB_WORKSPACE/kernel/tests/sqlite/legacy_editing.php" --run="$1" 2>&1 | tee ../exponential.txt
-                  php bin/console cache:pool:clear cache.app > /dev/null
+                  # the project keeps the content cache in a pool of its own, not in cache.app
+                  php bin/console cache:pool:clear cache.app cache.tagaware.filesystem > /dev/null
                   grep -q '^PASS' ../exponential.txt
                   SH
                   cat > ../install.sh <<'SH'
