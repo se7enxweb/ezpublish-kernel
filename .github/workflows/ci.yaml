@@ -104,3 +104,70 @@ jobs:
                   vendor/bin/phpunit -c phpunit-integration-legacy.xml --verbose --log-junit integration.xml | tee integration.log || true
                   php .github/scripts/phpunit-skipped.php integration.log || true
                   php .github/scripts/phpunit-result.php integration.xml
+
+    # The same integration suite on the databases of this line, PostgreSQL in its oldest and newest version.
+    databases:
+        name: Integration ${{ matrix.database.name }} (PHP ${{ matrix.php }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 120
+        strategy:
+            fail-fast: false
+            matrix:
+                php:
+                    - '7.4'
+                    - '8.5'
+                database:
+                    - { name: 'MySQL 8.4', product: mysql, version: '8.4', image: 'mysql:8.4', port: 3306, scheme: mysql, health: 'mysqladmin ping -h 127.0.0.1 -utest -ptest' }
+                    - { name: 'MariaDB 11.4', product: mariadb, version: '11.4', image: 'mariadb:11.4', port: 3306, scheme: mysql, health: 'healthcheck.sh --connect --innodb_initialized' }
+                    - { name: 'PostgreSQL 9.5', product: postgresql, version: '9.5', image: 'postgres:9.5', port: 5432, scheme: pgsql, health: 'pg_isready -h 127.0.0.1 -U test' }
+                    - { name: 'PostgreSQL 18', product: postgresql, version: '18', image: 'postgres:18', port: 5432, scheme: pgsql, health: 'pg_isready -h 127.0.0.1 -U test' }
+        services:
+            database:
+                image: ${{ matrix.database.image }}
+                ports:
+                    - ${{ matrix.database.port }}:${{ matrix.database.port }}
+                env:
+                    MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+                    MYSQL_USER: test
+                    MYSQL_PASSWORD: test
+                    MYSQL_DATABASE: testdb
+                    POSTGRES_USER: test
+                    POSTGRES_PASSWORD: test
+                    POSTGRES_DB: testdb
+                options: >-
+                    --health-cmd="${{ matrix.database.health }}"
+                    --health-interval=5s
+                    --health-timeout=5s
+                    --health-retries=30
+        env:
+            DATABASE: ${{ matrix.database.scheme }}://test:test@127.0.0.1:${{ matrix.database.port }}/testdb
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: intl, xsl, gd, curl, mbstring, pdo_mysql, pdo_pgsql, pcntl, fileinfo
+                  ini-values: memory_limit=-1
+                  tools: composer:v2
+
+            - name: Install the packages
+              run: |
+                  php -r '$j = json_decode(file_get_contents("composer.json"), true); unset($j["config"]["platform"], $j["require-dev"]["friendsofphp/php-cs-fixer"], $j["require-dev"]["ezsystems/ezplatform-code-style"], $j["require-dev"]["ezsystems/behatbundle"]); file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
+                  if php -r 'exit(PHP_VERSION_ID >= 80000 ? 0 : 1);'; then export COMPOSER_IGNORE_PLATFORM_REQ=php+; fi
+                  composer update --no-progress --no-interaction
+
+            - name: Check the database before the tests
+              run: php .github/scripts/database-check.php "${{ matrix.database.product }}" "${{ matrix.database.version }}" empty
+
+            - name: Run integration test suite
+              run: |
+                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --verbose --log-junit integration.xml | tee integration.log || true
+                  php .github/scripts/phpunit-skipped.php integration.log || true
+                  php .github/scripts/phpunit-result.php integration.xml
+
+            - name: Check the database after the tests
+              if: ${{ !cancelled() }}
+              run: php .github/scripts/database-check.php "${{ matrix.database.product }}" "${{ matrix.database.version }}" used
