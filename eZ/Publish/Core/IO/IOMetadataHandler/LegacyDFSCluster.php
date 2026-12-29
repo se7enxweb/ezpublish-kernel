@@ -10,6 +10,7 @@ use DateTime;
 use eZ\Publish\Core\IO\IOMetadataHandler;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use eZ\Publish\Core\Base\Exceptions\InvalidArgumentException;
 use eZ\Publish\Core\Base\Exceptions\NotFoundException;
 use eZ\Publish\Core\IO\Exception\BinaryFileNotFoundException;
@@ -61,29 +62,29 @@ class LegacyDFSCluster implements IOMetadataHandler
         }
 
         $path = $this->addPrefix($binaryFileCreateStruct->id);
+        $values = [
+            'mtime' => $binaryFileCreateStruct->mtime->getTimestamp(),
+            'size' => $binaryFileCreateStruct->size,
+            'scope' => $this->getScope($binaryFileCreateStruct),
+            'datatype' => $binaryFileCreateStruct->mimeType,
+            // Exponential keeps the row of a file it deletes, with expired = 1
+            'expired' => 0,
+        ];
+        $key = ['name_hash' => md5($path)];
 
         try {
-            /*
-             * @todo what might go wrong here ? Can another process be trying to insert the same image ?
-             *       what happens if somebody did ?
-             **/
-            $stmt = $this->db->prepare(<<<SQL
-INSERT INTO ezdfsfile
-  (name, name_hash, name_trunk, mtime, size, scope, datatype)
-  VALUES (:name, :name_hash, :name_trunk, :mtime, :size, :scope, :datatype)
-ON DUPLICATE KEY UPDATE
-  datatype=VALUES(datatype), scope=VALUES(scope), size=VALUES(size),
-  mtime=VALUES(mtime), expired=0
-SQL
-            );
-            $stmt->bindValue('name', $path);
-            $stmt->bindValue('name_hash', md5($path));
-            $stmt->bindValue('name_trunk', $this->getNameTrunk($binaryFileCreateStruct));
-            $stmt->bindValue('mtime', $binaryFileCreateStruct->mtime->getTimestamp());
-            $stmt->bindValue('size', $binaryFileCreateStruct->size);
-            $stmt->bindValue('scope', $this->getScope($binaryFileCreateStruct));
-            $stmt->bindValue('datatype', $binaryFileCreateStruct->mimeType);
-            $stmt->execute();
+            // Not INSERT first: when it meets a row, PostgreSQL ends the transaction the file is written in
+            if ((int)$this->db->update('ezdfsfile', $values, $key) === 0) {
+                try {
+                    $this->db->insert(
+                        'ezdfsfile',
+                        $key + ['name' => $path, 'name_trunk' => $this->getNameTrunk($binaryFileCreateStruct)] + $values
+                    );
+                } catch (UniqueConstraintViolationException $e) {
+                    // Another process was faster, or MySQL counts no row because it has these values already
+                    $this->db->update('ezdfsfile', $values, $key);
+                }
+            }
         } catch (DBALException $e) {
             throw new RuntimeException("A DBAL error occured while writing $path", 0, $e);
         }
@@ -103,11 +104,9 @@ SQL
         $path = $this->addPrefix($spiBinaryFileId);
 
         // Unlike the legacy cluster, the file is directly deleted. It was inherited from the DB cluster anyway
-        $stmt = $this->db->prepare('DELETE FROM ezdfsfile WHERE name_hash LIKE :name_hash');
-        $stmt->bindValue('name_hash', md5($path));
-        $stmt->execute();
+        $affectedRows = (int)$this->db->delete('ezdfsfile', ['name_hash' => md5($path)]);
 
-        if ($stmt->rowCount() != 1) {
+        if ($affectedRows !== 1) {
             // Is this really necessary ?
             throw new BinaryFileNotFoundException($path);
         }
@@ -125,19 +124,14 @@ SQL
      */
     public function load($spiBinaryFileId)
     {
-        $path = $this->addPrefix($spiBinaryFileId);
+        $path = (string)$this->addPrefix($spiBinaryFileId);
 
-        $stmt = $this->db->prepare('SELECT * FROM ezdfsfile WHERE name_hash LIKE ? AND expired != 1 AND mtime > 0');
-        $stmt->bindValue(1, md5($path));
-        $stmt->execute();
-
-        if ($stmt->rowCount() == 0) {
+        $row = $this->fetchRow($path);
+        if ($row === null) {
             throw new BinaryFileNotFoundException($path);
         }
 
-        $row = $stmt->fetch(\PDO::FETCH_ASSOC) + ['id' => $spiBinaryFileId];
-
-        return $this->mapArrayToSPIBinaryFile($row);
+        return $this->mapArrayToSPIBinaryFile($row + ['id' => $spiBinaryFileId]);
     }
 
     /**
@@ -152,13 +146,7 @@ SQL
      */
     public function exists($spiBinaryFileId)
     {
-        $path = $this->addPrefix($spiBinaryFileId);
-
-        $stmt = $this->db->prepare('SELECT name FROM ezdfsfile WHERE name_hash LIKE ? and mtime > 0 and expired != 1');
-        $stmt->bindValue(1, md5($path));
-        $stmt->execute();
-
-        return $stmt->rowCount() == 1;
+        return $this->fetchRow((string)$this->addPrefix($spiBinaryFileId)) !== null;
     }
 
     /**
@@ -224,15 +212,10 @@ SQL
 
     public function getMimeType($spiBinaryFileId)
     {
-        $stmt = $this->db->prepare('SELECT * FROM ezdfsfile WHERE name_hash LIKE ? AND expired != 1 AND mtime > 0');
-        $stmt->bindValue(1, md5($this->addPrefix($spiBinaryFileId)));
-        $stmt->execute();
-
-        if ($stmt->rowCount() == 0) {
+        $row = $this->fetchRow((string)$this->addPrefix($spiBinaryFileId));
+        if ($row === null) {
             throw new BinaryFileNotFoundException($spiBinaryFileId);
         }
-
-        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
         return $row['datatype'];
     }
@@ -288,5 +271,25 @@ SQL
         $spiBinaryFile->mimeType = $binaryFileCreateStruct->mimeType;
 
         return $spiBinaryFile;
+    }
+
+    /**
+     * Returns the row of a file, or null if there is none or the file is expired.
+     *
+     * "expired" is not a condition of the query: in the table of the platform it is a boolean, in the one Exponential
+     * creates a number, and PostgreSQL does not compare a number with a boolean.
+     *
+     * @throws DBALException Any unhandled DBAL exception
+     */
+    private function fetchRow(string $path): ?array
+    {
+        // Not rowCount(): for a SELECT it is only defined on some databases, on SQLite it is always 0
+        $row = $this->db->fetchAssociative(
+            'SELECT name_hash, name, name_trunk, datatype, scope, size, mtime, expired FROM ezdfsfile'
+            . ' WHERE name_hash = ? AND mtime > 0',
+            [md5($path)]
+        );
+
+        return $row === false || !empty($row['expired']) ? null : $row;
     }
 }
