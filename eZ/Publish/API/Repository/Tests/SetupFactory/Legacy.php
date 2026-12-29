@@ -12,6 +12,7 @@ use Doctrine\DBAL\Driver\PDOException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\SchemaConfig;
 use eZ\Publish\Core\Base\ServiceContainer;
 use EzSystems\DoctrineSchema\API\Exception\InvalidConfigurationException;
 use EzSystems\DoctrineSchema\Importer\SchemaImporter;
@@ -347,7 +348,10 @@ class Legacy extends SetupFactory
         }
         $importer = new SchemaImporter();
         try {
-            $schema = $importer->importFromFile($schemaFilePath);
+            // MySQL and MariaDB: the same table options as in a new project. Other databases ignore them.
+            $schemaConfig = new SchemaConfig();
+            $schemaConfig->setDefaultTableOptions(['charset' => 'utf8mb4', 'collate' => 'utf8mb4_unicode_520_ci']);
+            $schema = $importer->importFromFile($schemaFilePath, new Schema([], [], $schemaConfig));
             $statements = array_merge(
                 $this->getDropSqlStatementsForExistingSchema(
                     $schema,
