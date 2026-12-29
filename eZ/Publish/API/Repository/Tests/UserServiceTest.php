@@ -2889,7 +2889,7 @@ class UserServiceTest extends BaseTest
 
         $userTokenUpdateStruct = new UserTokenUpdateStruct();
         $userTokenUpdateStruct->hashKey = md5('hash');
-        $userTokenUpdateStruct->time = new DateTime();
+        $userTokenUpdateStruct->time = (new DateTime())->add(new DateInterval('PT1H'));
 
         $userService->updateUserToken($user, $userTokenUpdateStruct);
 
