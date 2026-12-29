@@ -94,11 +94,13 @@ jobs:
             # this line do. The script counts these notices; every error, failure and other warning makes the job red.
             - name: Run unit test suite
               run: |
-                  vendor/bin/phpunit -c phpunit.xml --log-junit unit.xml || true
+                  vendor/bin/phpunit -c phpunit.xml --verbose --log-junit unit.xml | tee unit.log || true
+                  php .github/scripts/phpunit-skipped.php unit.log || true
                   php .github/scripts/phpunit-result.php unit.xml
 
             - name: Run integration test suite
               if: ${{ !cancelled() }}
               run: |
-                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --log-junit integration.xml || true
+                  vendor/bin/phpunit -c phpunit-integration-legacy.xml --verbose --log-junit integration.xml | tee integration.log || true
+                  php .github/scripts/phpunit-skipped.php integration.log || true
                   php .github/scripts/phpunit-result.php integration.xml
