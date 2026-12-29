@@ -10,7 +10,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\Driver\PDOException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\SchemaConfig;
 use eZ\Publish\Core\Base\ServiceContainer;
 use EzSystems\DoctrineSchema\API\Exception\InvalidConfigurationException;
 use EzSystems\DoctrineSchema\Importer\SchemaImporter;
@@ -337,11 +339,19 @@ class Legacy extends SetupFactory
         }
 
         $connection = $this->getDatabaseConnection();
-        $connection->beginTransaction();
+        $databasePlatform = $connection->getDatabasePlatform();
+        // MySQL and MariaDB commit on every DDL statement. From PHP 8.0 on the commit of the transaction
+        // that is gone by then fails, and Doctrine goes on counting it for all tests that follow.
+        $transactional = !$databasePlatform instanceof MySqlPlatform;
+        if ($transactional) {
+            $connection->beginTransaction();
+        }
         $importer = new SchemaImporter();
         try {
-            $databasePlatform = $connection->getDatabasePlatform();
-            $schema = $importer->importFromFile($schemaFilePath);
+            // MySQL and MariaDB: the same table options as in a new project. Other databases ignore them.
+            $schemaConfig = new SchemaConfig();
+            $schemaConfig->setDefaultTableOptions(['charset' => 'utf8mb4', 'collate' => 'utf8mb4_unicode_520_ci']);
+            $schema = $importer->importFromFile($schemaFilePath, new Schema([], [], $schemaConfig));
             $statements = array_merge(
                 $this->getDropSqlStatementsForExistingSchema(
                     $schema,
@@ -356,9 +366,13 @@ class Legacy extends SetupFactory
                 $connection->exec($statement);
             }
 
-            $connection->commit();
+            if ($transactional) {
+                $connection->commit();
+            }
         } catch (InvalidConfigurationException | DBALException $e) {
-            $connection->rollBack();
+            if ($transactional) {
+                $connection->rollBack();
+            }
             throw new \RuntimeException($e->getMessage(), 1, $e);
         }
     }

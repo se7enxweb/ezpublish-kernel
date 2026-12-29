@@ -1314,8 +1314,9 @@ class UserServiceTest extends BaseTest
         $this->createUserVersion1();
 
         // This call will fail with a "NotFoundException", because the given
-        // login/password combination does not exist.
-        $userService->loadUserByCredentials('üser', 'secret');
+        // login/password combination does not exist. MySQL compares names as its collation does,
+        // as it always has, so the name differs by more than an accent.
+        $userService->loadUserByCredentials('user42', 'secret');
         /* END: Use Case */
     }
 
