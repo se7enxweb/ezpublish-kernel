@@ -10,6 +10,7 @@ use eZ\Publish\API\Repository\LanguageService;
 use eZ\Publish\Core\FieldType\FieldSettings;
 use eZ\Publish\SPI\Persistence\Content\FieldValue;
 use eZ\Publish\Core\Persistence\Legacy\Content\StorageFieldValue;
+use eZ\Publish\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use eZ\Publish\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\Converter\SelectionConverter;
 use eZ\Publish\SPI\Persistence\Content\Type\FieldDefinition as PersistenceFieldDefinition;
@@ -334,5 +335,31 @@ EOT;
         $this->converter->toFieldDefinition($storageFieldDefinition, $actualFieldDefinition);
 
         $this->assertEquals($expectedFieldDefinition, $actualFieldDefinition);
+    }
+
+    /**
+     * The options are stored for the main language only when the setting for the other languages is left out.
+     * Newer versions of libxml report an empty text as an error.
+     *
+     * @group fieldType
+     * @group selection
+     */
+    public function testToFieldDefinitionWithoutStoredTexts()
+    {
+        $xml = '<?xml version="1.0" encoding="utf-8"?><ezselection><options><option id="0" name="First"/></options></ezselection>';
+        foreach ([[$xml, null, [0 => 'First']], [$xml, '', [0 => 'First']], [null, null, []], ['', '', []]] as [$text, $translatedText, $options]) {
+            $multilingualData = new MultilingualStorageFieldDefinition();
+            $multilingualData->dataText = $translatedText;
+            $storageFieldDefinition = new StorageFieldDefinition();
+            $storageFieldDefinition->dataText5 = $text;
+            $storageFieldDefinition->multilingualData = ['eng-GB' => $multilingualData];
+            $fieldDefinition = new PersistenceFieldDefinition(['mainLanguageCode' => 'eng-GB']);
+
+            $this->converter->toFieldDefinition($storageFieldDefinition, $fieldDefinition);
+
+            $fieldSettings = $fieldDefinition->fieldTypeConstraints->fieldSettings;
+            self::assertSame($options, $fieldSettings['options']);
+            self::assertSame(['eng-GB' => $options], $fieldSettings['multilingualOptions']);
+        }
     }
 }
