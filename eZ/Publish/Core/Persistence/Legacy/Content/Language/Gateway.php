@@ -14,9 +14,59 @@ use eZ\Publish\SPI\Persistence\Content\Language;
 abstract class Gateway
 {
     /**
+     * A map of language-related table name to its language column.
+     *
+     * The first column is considered to be a language bitmask.
+     * The second, optional, column is an explicit language id.
+     *
+     * It depends on the schema defined in
+     * <code>eZ/Bundle/EzPublishCoreBundle/Resources/config/storage/legacy/schema.yaml</code>
+     */
+    public const MULTILINGUAL_TABLES_COLUMNS = [
+        'ezcobj_state' => ['language_mask', 'default_language_id'],
+        'ezcobj_state_group_language' => ['language_id'],
+        'ezcobj_state_group' => ['language_mask', 'default_language_id'],
+        'ezcobj_state_language' => ['language_id'],
+        'ezcontentclass_attribute_ml' => ['language_id'],
+        'ezcontentclass_name' => ['language_id'],
+        'ezcontentclass' => ['language_mask', 'initial_language_id'],
+        'ezcontentobject_attribute' => ['language_id'],
+        'ezcontentobject_name' => ['language_id'],
+        'ezcontentobject_version' => ['language_mask', 'initial_language_id'],
+        'ezcontentobject' => ['language_mask', 'initial_language_id'],
+        'ezurlalias_ml' => ['lang_mask'],
+    ];
+
+    /**
+     * More columns with a language bit, read in addition to MULTILINGUAL_TABLES_COLUMNS when a place for a new language
+     * is chosen. Together they are the columns Exponential reads for the same purpose (expContentLanguagePlaces).
+     */
+    public const LANGUAGE_USAGE_COLUMNS = [
+        'ezcobj_state_group_language' => ['real_language_id'],
+        'eztags' => ['language_mask', 'main_language_id'],
+        'eztags_keyword' => ['language_id'],
+    ];
+
+    /**
+     * Tables of LANGUAGE_USAGE_COLUMNS which exist only where tags are installed.
+     */
+    public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword'];
+
+    /**
+     * A table only Exponential creates, in the versions with the command exp:language:purge-leftovers.
+     */
+    public const EXPONENTIAL_TABLE = 'exp_migration';
+
+    /**
      * Inserts the given $language.
      *
+     * The language gets the lowest place (bit) which no other language has and no row uses, also not a draft, an old
+     * version or a URL alias left behind by a removed language.
+     *
      * @param Language $language
+     *
+     * @throws \RuntimeException if there is no such place, or another language took it at the same time
+     * @throws \Doctrine\DBAL\DBALException
      *
      * @return int ID of the new language
      */
