@@ -45,7 +45,7 @@ final class ExtraLanguagesGuardTest extends BaseTest
             $this->createFolder(['eng-GB' => 'Refused'], 2);
         });
 
-        $languageService = $this->getRepository()->getLanguageService();
+        $languageService = $this->getRepository()->getContentLanguageService();
         $struct = $languageService->newLanguageCreateStruct();
         $struct->languageCode = 'gsw-CH';
         $struct->name = 'Swiss German';
