@@ -118,7 +118,7 @@ class SelectionConverter implements Converter
         $options = [];
         $multiLingualOptions = [$fieldDef->mainLanguageCode => []];
 
-        if (isset($storageDef->dataText5)) {
+        if (!empty($storageDef->dataText5)) {
             $optionsXml = simplexml_load_string($storageDef->dataText5);
             if ($optionsXml !== false) {
                 foreach ($optionsXml->options->option as $option) {
@@ -132,7 +132,7 @@ class SelectionConverter implements Converter
         }
 
         foreach ($storageDef->multilingualData as $languageCode => $mlData) {
-            $xml = simplexml_load_string($mlData->dataText);
+            $xml = $mlData->dataText ? simplexml_load_string($mlData->dataText) : false;
             if ($xml !== false) {
                 foreach ($xml->options->option as $option) {
                     $multiLingualOptions[$languageCode][(int)$option['id']] = (string)$option['name'];
