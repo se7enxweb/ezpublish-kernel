@@ -51,11 +51,14 @@ abstract class AbstractCacheHandlerTest extends AbstractBaseHandlerTest
             ->method($handlerMethodName)
             ->willReturn($innerHandler);
 
-        $innerHandler
+        $invocation = $innerHandler
             ->expects($this->once())
             ->method($method)
-            ->with(...$arguments)
-            ->willReturn($returnValue);
+            ->with(...$arguments);
+        // A method that returns nothing cannot be given a return value
+        if ($returnValue !== null) {
+            $invocation->willReturn($returnValue);
+        }
 
         if ($tags || $key) {
             if ($tagGeneratingArguments) {

@@ -751,7 +751,7 @@ class MediaTest extends BinaryBaseTest
                     [
                         'id' => 'phppng.php',
                         'fileName' => 'phppng.php',
-                        'fileSize' => 'phppng.php',
+                        'fileSize' => 1024,
                         'mimeType' => 'video/mp4',
                     ]
                 ),

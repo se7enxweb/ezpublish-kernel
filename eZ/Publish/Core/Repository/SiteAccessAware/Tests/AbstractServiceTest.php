@@ -84,11 +84,14 @@ abstract class AbstractServiceTest extends TestCase
      */
     final public function testForPassTrough($method, array $arguments, $return = true)
     {
-        $this->innerApiServiceMock
+        $invocation = $this->innerApiServiceMock
             ->expects($this->once())
             ->method($method)
-            ->with(...$arguments)
-            ->willReturn($return);
+            ->with(...$arguments);
+        // A method that returns nothing cannot be given a return value
+        if ($return !== null) {
+            $invocation->willReturn($return);
+        }
 
         $actualReturn = $this->service->$method(...$arguments);
 

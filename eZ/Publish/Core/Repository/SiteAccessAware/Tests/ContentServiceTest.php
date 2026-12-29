@@ -72,8 +72,8 @@ class ContentServiceTest extends AbstractServiceTest
             ['createContentDraft', [$contentInfo, $versionInfo, $user]],
             ['createContentDraft', [$contentInfo, $versionInfo, $user, $language]],
 
-            ['countContentDrafts', []],
-            ['countContentDrafts', [$user]],
+            ['countContentDrafts', [], 3],
+            ['countContentDrafts', [$user], 3],
 
             ['loadContentDrafts', []],
             ['loadContentDrafts', [$user]],
@@ -96,7 +96,7 @@ class ContentServiceTest extends AbstractServiceTest
 
             ['loadRelations', [$versionInfo]],
 
-            ['countReverseRelations', [$contentInfo]],
+            ['countReverseRelations', [$contentInfo], 3],
 
             ['loadReverseRelations', [$contentInfo], $relationList],
             ['loadReverseRelationList', [$contentInfo], $relationList],

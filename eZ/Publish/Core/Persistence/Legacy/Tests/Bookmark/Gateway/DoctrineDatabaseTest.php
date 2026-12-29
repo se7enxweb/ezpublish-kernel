@@ -119,7 +119,7 @@ class DoctrineDatabaseTest extends TestCase
             return $rows;
         };
 
-        $userId = self::EXISTING_BOOKMARK_DATA['user_id'];
+        $userId = (int)self::EXISTING_BOOKMARK_DATA['user_id'];
 
         return [
             [
