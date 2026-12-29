@@ -15,6 +15,7 @@ use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\LocationFacetBui
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\SectionFacetBuilder;
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\TermFacetBuilder;
 use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\UserFacetBuilder;
+use eZ\Publish\Core\REST\Common\Exceptions\Parser;
 use eZ\Publish\Core\REST\Server\Input\Parser\Criterion\LocationId;
 
 class FacetBuilderParserTest extends FacetBuilderBaseTest
@@ -102,6 +103,23 @@ class FacetBuilderParserTest extends FacetBuilderBaseTest
         ]);
 
         $this->assertEquals($expectedQuery, $result);
+    }
+
+    public function testQueryFieldFacetBuilderRefusesUnknownSortType()
+    {
+        $this->expectException(Parser::class);
+
+        $this->getParser()->parse(
+            [
+                'Filter' => [],
+                'Criteria' => [],
+                'Query' => [],
+                'FacetBuilders' => [
+                    'Field' => ['fieldPaths' => ['description'], 'sort' => 'UNKNOWN'],
+                ],
+            ],
+            $this->getParsingDispatcher()
+        );
     }
 
     public function testQueryFieldFacetBuilder()
