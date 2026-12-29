@@ -233,7 +233,7 @@ class DoctrineDatabase extends Gateway
                 ),
                 $query->expr->eq(
                     $this->dbHandler->quoteColumn('value', 'ezpolicy_limitation_value'),
-                    $query->bindValue($id, null, \PDO::PARAM_INT)
+                    $query->bindValue((string)$id, null, \PDO::PARAM_STR)
                 )
             )
         );
@@ -268,7 +268,7 @@ class DoctrineDatabase extends Gateway
                 ),
                 $query->expr->eq(
                     $this->dbHandler->quoteColumn('limit_value', 'ezuser_role'),
-                    $query->bindValue($id, null, \PDO::PARAM_INT)
+                    $query->bindValue((string)$id, null, \PDO::PARAM_STR)
                 )
             )
         );
