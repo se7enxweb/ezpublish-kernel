@@ -784,10 +784,19 @@ class TrashServiceTest extends BaseTrashServiceTest
 
         $this->assertCount(4, $trashService->findTrashItems($query)->items);
 
-        // Create a user in the Editor user group.
-        $user = $this->createUserVersion1();
-
-        // Set the Editor user as current user, these users have no access to Trash by default.
+        // Create a user who may use the trash, but may not read any content.
+        $this->createRoleWithPolicies('roleTrashWithoutRead', [
+            [
+                'module' => 'content',
+                'function' => 'cleantrash',
+            ],
+        ]);
+        $user = $this->createCustomUserWithLogin(
+            'user',
+            'user@example.com',
+            'usersTrashWithoutRead',
+            'roleTrashWithoutRead'
+        );
         $repository->getPermissionResolver()->setCurrentUserReference($user);
 
         // Load all trashed locations
@@ -799,8 +808,9 @@ class TrashServiceTest extends BaseTrashServiceTest
             $searchResult
         );
 
-        // 0 trashed locations found, though 4 exist
-        $this->assertEquals(0, $searchResult->count);
+        // 0 trashed locations in the result, though 4 exist; the total counts all of them
+        $this->assertCount(0, $searchResult->items);
+        $this->assertEquals(4, $searchResult->totalCount);
     }
 
     /**
