@@ -243,8 +243,8 @@ class DoctrineDatabase extends Gateway
         $statement->execute();
 
         $results = $statement->fetchAll($onlyIds ? (PDO::FETCH_COLUMN | PDO::FETCH_GROUP) : PDO::FETCH_ASSOC);
-        // array_map() is used to to map all elements stored as $results[$i][0] to $results[$i]
-        return $onlyIds ? array_map('reset', $results) : $results;
+        // array_column() is used to map all elements stored as $results[$i][0] to $results[$i]
+        return $onlyIds ? array_combine(array_keys($results), array_column($results, 0)) : $results;
     }
 
     /**
