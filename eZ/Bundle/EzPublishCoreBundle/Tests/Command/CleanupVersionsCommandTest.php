@@ -22,7 +22,7 @@ final class CleanupVersionsCommandTest extends TestCase
     public function testContentWithMoreVersionsThanKeptIsFound(): void
     {
         $connection = $this->getDatabaseConnection();
-        $connection->insert('ezcontentclass', ['id' => 4, 'identifier' => 'user']);
+        $connection->insert('ezcontentclass', ['id' => 4, 'identifier' => 'user', 'remote_id' => 'user']);
         foreach ([11 => 2, 14 => 1] as $contentId => $versionCount) {
             $connection->insert('ezcontentobject', ['id' => $contentId, 'contentclass_id' => 4]);
             for ($versionNo = 1; $versionNo <= $versionCount; ++$versionNo) {
