@@ -27,23 +27,6 @@ final class ExtraLanguagesGuardTest extends TestCase
 {
     private const TABLE = 'ezsite_data';
 
-    /** Gateway => methods that change something in which no translation can be lost */
-    private const GATEWAYS = [
-        Content\Gateway::class => [
-            'insertRelation', 'deleteRelation', 'deleteRelations', 'copyRelations', 'removeReverseFieldRelations',
-            'removeRelationsByFieldDefinitionId',
-        ],
-        Content\Type\Gateway::class => [
-            'insertGroup', 'updateGroup', 'deleteGroup', 'insertGroupAssignment', 'deleteGroupAssignment',
-            'deleteGroupAssignmentsForType',
-        ],
-        Content\Language\Gateway::class => [],
-        Content\ObjectState\Gateway::class => [
-            'setContentState', 'updateObjectStatePriority', 'updateObjectStateLinks', 'deleteObjectStateLinks',
-        ],
-        Content\UrlAlias\Gateway::class => ['setTable'],
-    ];
-
     public function testOrdinaryDatabase(): void
     {
         $this->assertSaves(new ExtraLanguagesGuard($this->createDatabase(null)));
@@ -87,6 +70,36 @@ final class ExtraLanguagesGuardTest extends TestCase
         $this->assertRefuses(new ExtraLanguagesGuard($connection, $cache));
     }
 
+    /**
+     * With such an entry Exponential would allow more than 62 languages next to a version that cannot save them.
+     *
+     * @dataProvider provideStates
+     */
+    public function testNeverClaimsToKnowTheLanguages(?string $state): void
+    {
+        $connection = $this->createDatabase($state);
+        $before = $connection->fetchAllKeyValue('SELECT name, value FROM ' . self::TABLE);
+
+        try {
+            (new ExtraLanguagesGuard($connection, new ArrayAdapter()))->refuseSaving();
+        } catch (RuntimeException $e) {
+            // Whether it refuses is tested above
+        }
+
+        self::assertSame($before, $connection->fetchAllKeyValue('SELECT name, value FROM ' . self::TABLE));
+        self::assertArrayNotHasKey(ExtraLanguagesGuard::PLATFORM_NAME, $before);
+    }
+
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function provideStates(): iterable
+    {
+        yield 'no entry' => [null];
+        yield 'pending' => [ExtraLanguagesGuard::STATE_PENDING];
+        yield 'enabled' => [ExtraLanguagesGuard::STATE_ENABLED];
+    }
+
     public function testBrokenCache(): void
     {
         $cache = $this->createMock(CacheItemPoolInterface::class);
@@ -103,12 +116,11 @@ final class ExtraLanguagesGuardTest extends TestCase
     {
         $guard = new ExtraLanguagesGuard($this->createDatabase('enabled'));
 
-        foreach (self::GATEWAYS as $gateway => $harmless) {
-            $class = $gateway . '\ExceptionConversion';
-            $wrapper = new $class($this->createMock($gateway), $guard);
+        foreach ($this->createGateways($guard) as $wrapper => $harmless) {
+            $class = get_class($wrapper);
             $refused = 0;
 
-            foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            foreach ((new ReflectionClass($wrapper))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 $name = $method->getName();
                 $reads = preg_match('/^(__construct|load|list|count|find|is|can|get(?!FieldIdsByType))/', $name) === 1;
                 if ($reads || in_array($name, $harmless, true)) {
@@ -126,6 +138,33 @@ final class ExtraLanguagesGuardTest extends TestCase
 
             self::assertGreaterThan(2, $refused, $class);
         }
+    }
+
+    /**
+     * @return iterable<object, list<string>> gateway => methods that change something in which no translation can be lost
+     */
+    private function createGateways(ExtraLanguagesGuard $guard): iterable
+    {
+        yield new Content\Gateway\ExceptionConversion($this->createMock(Content\Gateway::class), $guard) => [
+            'insertRelation', 'deleteRelation', 'deleteRelations', 'copyRelations', 'removeReverseFieldRelations',
+            'removeRelationsByFieldDefinitionId',
+        ];
+        yield new Content\Type\Gateway\ExceptionConversion($this->createMock(Content\Type\Gateway::class), $guard) => [
+            'insertGroup', 'updateGroup', 'deleteGroup', 'insertGroupAssignment', 'deleteGroupAssignment',
+            'deleteGroupAssignmentsForType',
+        ];
+        yield new Content\Language\Gateway\ExceptionConversion(
+            $this->createMock(Content\Language\Gateway::class),
+            $guard
+        ) => [];
+        yield new Content\ObjectState\Gateway\ExceptionConversion(
+            $this->createMock(Content\ObjectState\Gateway::class),
+            $guard
+        ) => ['setContentState', 'updateObjectStatePriority', 'updateObjectStateLinks', 'deleteObjectStateLinks'];
+        yield new Content\UrlAlias\Gateway\ExceptionConversion(
+            $this->createMock(Content\UrlAlias\Gateway::class),
+            $guard
+        ) => ['setTable'];
     }
 
     private function assertSaves(ExtraLanguagesGuard $guard): void
@@ -177,7 +216,13 @@ final class ExtraLanguagesGuardTest extends TestCase
             $type = $parameter->getType();
             $name = $type instanceof ReflectionNamedType ? $type->getName() : 'int';
             $values = ['int' => 1, 'string' => '', 'array' => [], 'bool' => false, 'float' => 1.0];
-            $arguments[] = $values[$name] ?? $this->createMock($name);
+            if (isset($values[$name])) {
+                $arguments[] = $values[$name];
+            } elseif (class_exists($name) || interface_exists($name)) {
+                $arguments[] = $this->createMock($name);
+            } else {
+                self::fail("No value for the type $name");
+            }
         }
 
         return $arguments;

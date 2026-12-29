@@ -19,6 +19,9 @@ use Throwable;
  * This version does not know the tables of the languages from the 63rd on. It would leave them out of every new
  * version of a content item, without an error. Reading is safe.
  *
+ * A platform that knows these tables says so in the entry PLATFORM_NAME, and Exponential then allows more than 62
+ * languages next to it. This version only refuses to save, so it must never write that entry.
+ *
  * @internal
  */
 class ExtraLanguagesGuard
@@ -28,6 +31,9 @@ class ExtraLanguagesGuard
 
     /** Being switched on: refused too, so that no "allowed" of this moment stays in a cache afterwards. */
     public const STATE_PENDING = 'pending';
+
+    /** Only for a version that knows the tables of the languages from the 63rd on. Never written here. */
+    public const PLATFORM_NAME = 'exp-extra-languages-platform';
 
     public const MESSAGE = 'Nothing was saved. This website uses more than 62 languages, and this version of ' .
         'Exponential Platform does not support that: saving here would remove translations. Make the change in ' .
@@ -98,7 +104,7 @@ class ExtraLanguagesGuard
         }
 
         try {
-            if ($item !== null) {
+            if ($this->cache !== null && $item !== null) {
                 $item->set($isEnabled ? self::STATE_ENABLED : '');
                 $item->expiresAfter(self::CACHE_LIFETIME);
                 $this->cache->save($item);

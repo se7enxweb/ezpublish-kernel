@@ -11,6 +11,7 @@ namespace eZ\Publish\API\Repository\Tests\Regression;
 use Doctrine\DBAL\Connection;
 use eZ\Publish\API\Repository\Tests\BaseTest;
 use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Psr\Cache\CacheItemPoolInterface;
 use ReflectionProperty;
 use RuntimeException;
 
@@ -64,6 +65,13 @@ final class ExtraLanguagesGuardTest extends BaseTest
         $folder = $this->createFolder(['eng-GB' => 'Saved'], 2);
 
         self::assertSame('Saved', $folder->getName());
+        self::assertFalse(
+            $this->getConnection()->fetchOne(
+                'SELECT value FROM ' . self::TABLE . ' WHERE name = ?',
+                [ExtraLanguagesGuard::PLATFORM_NAME]
+            ),
+            'This version does not know the languages from the 63rd on and must not say so'
+        );
     }
 
     private function assertRefused(callable $save): void
@@ -87,7 +95,9 @@ final class ExtraLanguagesGuardTest extends BaseTest
         }
 
         $container = $this->getSetupFactory()->getServiceContainer();
-        $container->get('ezpublish.cache_pool')->clear();
+        $cache = $container->get('ezpublish.cache_pool');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $cache);
+        $cache->clear();
         $validUntil = new ReflectionProperty(ExtraLanguagesGuard::class, 'validUntil');
         $validUntil->setAccessible(true);
         $validUntil->setValue($container->get('ezpublish.persistence.legacy.extra_languages_guard'), 0);
