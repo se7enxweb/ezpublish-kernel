@@ -782,6 +782,8 @@ class TrashServiceTest extends BaseTrashServiceTest
             ]
         );
 
+        $this->assertCount(4, $trashService->findTrashItems($query)->items);
+
         // Create a user in the Editor user group.
         $user = $this->createUserVersion1();
 
@@ -793,7 +795,7 @@ class TrashServiceTest extends BaseTrashServiceTest
         /* END: Use Case */
 
         $this->assertInstanceOf(
-            '\\eZ\\Publish\\API\\Repository\\Values\\Content\\SearchResult',
+            SearchResult::class,
             $searchResult
         );
 
