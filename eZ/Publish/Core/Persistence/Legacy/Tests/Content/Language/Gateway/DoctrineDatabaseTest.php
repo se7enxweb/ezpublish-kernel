@@ -129,6 +129,28 @@ class DoctrineDatabaseTest extends TestCase
         }
     }
 
+    /**
+     * On a database shared with Exponential an approval or multiplexer event may be limited to a removed language.
+     */
+    public function testInsertLanguageReadsTheWorkflowEventsOfExponential(): void
+    {
+        $gateway = $this->getDatabaseGateway();
+        $connection = $this->getDatabaseConnection();
+        $connection->executeStatement('CREATE TABLE ezworkflow_event (id INTEGER, workflow_type_string VARCHAR(50), data_int2 INTEGER)');
+
+        try {
+            $connection->insert('ezworkflow_event', ['id' => 1, 'workflow_type_string' => 'event_ezapprove', 'data_int2' => 10]);
+            $connection->insert('ezworkflow_event', ['id' => 2, 'workflow_type_string' => 'event_ezmultiplexer', 'data_int2' => 16]);
+            // no languages
+            $connection->insert('ezworkflow_event', ['id' => 3, 'workflow_type_string' => 'event_ezwaituntildate', 'data_int2' => 32]);
+
+            self::assertSame(32, $gateway->insertLanguage($this->getLanguageFixture()));
+        } finally {
+            // the connection is shared with the other tests
+            $connection->executeStatement('DROP TABLE ezworkflow_event');
+        }
+    }
+
     public function testInsertLanguageStartsWithTheFirstPlace(): void
     {
         $gateway = $this->getDatabaseGateway();

@@ -45,12 +45,22 @@ abstract class Gateway
         'ezcobj_state_group_language' => ['real_language_id'],
         'eztags' => ['language_mask', 'main_language_id'],
         'eztags_keyword' => ['language_id'],
+        'ezworkflow_event' => ['data_int2'],
     ];
 
     /**
-     * Tables of LANGUAGE_USAGE_COLUMNS which exist only where tags are installed.
+     * Tables of LANGUAGE_USAGE_COLUMNS which exist only where tags are installed, or on a database shared with
+     * Exponential (its workflows).
      */
-    public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword'];
+    public const OPTIONAL_LANGUAGE_TABLES = ['eztags', 'eztags_keyword', 'ezworkflow_event'];
+
+    /**
+     * Tables of LANGUAGE_USAGE_COLUMNS of which only some rows hold languages: the other workflow events have other
+     * data in the same column.
+     */
+    public const LANGUAGE_USAGE_CONDITIONS = [
+        'ezworkflow_event' => "workflow_type_string IN ('event_ezapprove', 'event_ezmultiplexer')",
+    ];
 
     /**
      * A table only Exponential creates, in the versions with the command exp:language:purge-leftovers.

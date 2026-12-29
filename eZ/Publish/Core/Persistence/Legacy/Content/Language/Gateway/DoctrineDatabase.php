@@ -80,8 +80,8 @@ class DoctrineDatabase extends Gateway
      * Find the lowest place no language has and no row uses.
      *
      * A removed language may have left its bit behind in rows: on a database shared with Exponential in drafts, old
-     * versions, names, URL aliases and object states, and everywhere in tags. A new language on that bit would take
-     * them over.
+     * versions, names, URL aliases, object states and workflow events, and everywhere in tags. A new language on that
+     * bit would take them over.
      */
     private function findFreeLanguageId(): int
     {
@@ -157,9 +157,12 @@ class DoctrineDatabase extends Gateway
                 if (in_array($tableName, self::OPTIONAL_LANGUAGE_TABLES, true) && !in_array($tableName, $optionalTables, true)) {
                     continue;
                 }
+                $condition = isset(self::LANGUAGE_USAGE_CONDITIONS[$tableName])
+                    ? ' WHERE ' . self::LANGUAGE_USAGE_CONDITIONS[$tableName]
+                    : '';
                 foreach ($columns as $column) {
                     $rows = $this->connection->fetchAllAssociative(
-                        sprintf('SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s GROUP BY %1$s', $column, $tableName)
+                        sprintf('SELECT %1$s AS language_value, COUNT(1) AS row_count FROM %2$s%3$s GROUP BY %1$s', $column, $tableName, $condition)
                     );
                     $columnCount = [];
                     foreach ($rows as $row) {
