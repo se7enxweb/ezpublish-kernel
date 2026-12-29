@@ -38,14 +38,16 @@ function withoutNotices(DOMElement $entry): string
     }
 
     // The stack trace follows after an empty line: only paths with a line number
-    $text = preg_replace('/\n\n(\S+:\d+(\n|$))+$/D', '', $text);
+    $text = preg_replace('/\n\n(\S+:\d+(\n|$))+$/D', '', $text) ?? $text;
 
     // A notice begins at the start of a line and ends at the end of one; it may be broken into several lines
     $notice = str_replace(' ', '\s+', implode('|', NOTICES));
     do {
         $text = trim($text);
-        $text = preg_replace("/^($notice)[ \\t]*(\\n|$)/D", '', $text, 1, $count);
-    } while ($count > 0);
+        // null after an error, such as a limit: what is there stays and makes the job red
+        $rest = preg_replace("/^($notice)[ \\t]*(\\n|$)/D", '', $text, 1, $count);
+        $text = $rest ?? $text;
+    } while ($rest !== null && $count > 0);
 
     return trim($text);
 }
