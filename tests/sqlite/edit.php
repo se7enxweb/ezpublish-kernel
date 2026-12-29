@@ -26,7 +26,8 @@ if (($_SERVER['argv'][1] ?? '') === 'path') {
     exit(0);
 }
 $application = new Application($kernel);
-$application->add((new Command('test:editing'))->setCode(static function () use ($kernel): int {
+// not a static function: the console of Synergy 3.4 binds it to the command
+$application->add((new Command('test:editing'))->setCode(function () use ($kernel): int {
     require __DIR__ . '/edit_content.php';
 
     return 0;
