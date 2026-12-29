@@ -94,7 +94,8 @@ jobs:
             - name: The fault, Exponential 6.0.14 cannot create content in the database of the released kernel
               run: |
                   ! bash ../exponential.sh before
-                  grep -q '^FAILED' ../exponential.txt
+                  # Exponential may end the script itself at the refused row
+                  grep -qE '^FAILED|database transaction in .* failed' ../exponential.txt
 
             - name: The platform edits its own content
               run: php ../kernel/tests/sqlite/edit.php
