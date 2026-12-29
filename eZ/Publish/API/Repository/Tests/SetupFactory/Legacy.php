@@ -10,6 +10,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DBALException;
 use Doctrine\DBAL\Driver\PDOException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use eZ\Publish\Core\Base\ServiceContainer;
 use EzSystems\DoctrineSchema\API\Exception\InvalidConfigurationException;
@@ -337,10 +338,15 @@ class Legacy extends SetupFactory
         }
 
         $connection = $this->getDatabaseConnection();
-        $connection->beginTransaction();
+        $databasePlatform = $connection->getDatabasePlatform();
+        // MySQL and MariaDB commit on every DDL statement. From PHP 8.0 on the commit of the transaction
+        // that is gone by then fails, and Doctrine goes on counting it for all tests that follow.
+        $transactional = !$databasePlatform instanceof MySqlPlatform;
+        if ($transactional) {
+            $connection->beginTransaction();
+        }
         $importer = new SchemaImporter();
         try {
-            $databasePlatform = $connection->getDatabasePlatform();
             $schema = $importer->importFromFile($schemaFilePath);
             $statements = array_merge(
                 $this->getDropSqlStatementsForExistingSchema(
@@ -356,9 +362,13 @@ class Legacy extends SetupFactory
                 $connection->exec($statement);
             }
 
-            $connection->commit();
+            if ($transactional) {
+                $connection->commit();
+            }
         } catch (InvalidConfigurationException | DBALException $e) {
-            $connection->rollBack();
+            if ($transactional) {
+                $connection->rollBack();
+            }
             throw new \RuntimeException($e->getMessage(), 1, $e);
         }
     }
