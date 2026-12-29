@@ -53,7 +53,7 @@
           <xsl:value-of select="@language"/>
         </xsl:attribute>
       </xsl:if>
-      <xsl:value-of select="./text()"/>
+      <xsl:value-of select="."/>
     </xsl:element>
   </xsl:template>
 
