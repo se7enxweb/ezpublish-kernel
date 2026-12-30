@@ -797,6 +797,53 @@ class SectionServiceTest extends BaseTest
     }
 
     /**
+     * The sections of a limitation are stored as texts, next to the values of other limitations.
+     *
+     * @dataProvider provideLimitationValues
+     */
+    public function testIsSectionUsedComparesTheStoredText(
+        string $format,
+        bool $isUsed
+    ): void {
+        $sectionService = $this->getRepository()->getSectionService();
+        $sectionCreate = $sectionService->newSectionCreateStruct();
+        $sectionCreate->name = 'Test Section';
+        $sectionCreate->identifier = self::SECTION_UNIQUE_KEY;
+        $section = $sectionService->createSection($sectionCreate);
+        $value = sprintf($format, $section->id);
+
+        $connection = $this->getRawDatabaseConnection();
+        $connection->beginTransaction();
+        $connection->insert('ezuser_role', [
+            'contentobject_id' => 14,
+            'role_id' => 2,
+            'limit_identifier' => 'Section',
+            'limit_value' => $value,
+        ]);
+        self::assertSame($isUsed, $sectionService->isSectionUsed($section));
+        $connection->rollBack();
+        self::assertFalse($sectionService->isSectionUsed($section));
+
+        $connection->insert('ezpolicy_limitation', ['policy_id' => 1, 'identifier' => 'Section']);
+        $connection->insert(
+            'ezpolicy_limitation_value',
+            ['limitation_id' => (int)$connection->lastInsertId(), 'value' => $value]
+        );
+        self::assertSame($isUsed, $sectionService->isSectionUsed($section));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideLimitationValues(): iterable
+    {
+        yield 'the section' => ['%d', true];
+        yield 'a number larger than an integer' => ['2339567439', false];
+        yield 'the number and a text' => ['%d-abc', false];
+        yield 'a path' => ['/1/2/%d/', false];
+    }
+
+    /**
      * Test for the deleteSection() method.
      *
      * @see \eZ\Publish\API\Repository\SectionService::deleteSection()
