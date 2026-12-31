@@ -110,6 +110,8 @@ class DoctrineDatabase extends Gateway
             ->select(...$this->getColumns())
             ->from(self::TABLE_BOOKMARKS)
             ->where($query->expr()->eq(self::COLUMN_USER_ID, ':user_id'))
+            // Exponential bookmarks the pages of its administration with the location 0
+            ->andWhere($query->expr()->gt(self::COLUMN_LOCATION_ID, 0))
             ->setFirstResult($offset);
 
         if ($limit > 0) {
@@ -132,6 +134,8 @@ class DoctrineDatabase extends Gateway
             ->select('COUNT(' . self::COLUMN_ID . ')')
             ->from(self::TABLE_BOOKMARKS)
             ->where($query->expr()->eq(self::COLUMN_USER_ID, ':user_id'))
+            // Exponential bookmarks the pages of its administration with the location 0
+            ->andWhere($query->expr()->gt(self::COLUMN_LOCATION_ID, 0))
             ->setParameter(':user_id', $userId, PDO::PARAM_INT);
 
         return (int) $query->execute()->fetchColumn();

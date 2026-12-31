@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace eZ\Publish\API\Repository\Tests;
 
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use eZ\Publish\API\Repository\Values\Bookmark\BookmarkList;
 
 /**
@@ -146,5 +147,29 @@ class BookmarkServiceTest extends BaseTest
         $this->assertEquals([15, 13, 12], array_map(function ($location) {
             return $location->id;
         }, $bookmarks->items));
+    }
+
+    /**
+     * Exponential bookmarks the pages of its administration with the location 0.
+     *
+     * @covers \eZ\Publish\Core\Repository\BookmarkService::loadBookmarks
+     */
+    public function testLoadBookmarksLeavesOutSystemPagesOfExponential()
+    {
+        $repository = $this->getRepository();
+        $bookmarkService = $repository->getBookmarkService();
+        $expected = $bookmarkService->loadBookmarks();
+
+        try {
+            $this->getRawDatabaseConnection()->insert('ezcontentbrowsebookmark', [
+                'name' => 'System page',
+                'node_id' => 0,
+                'user_id' => $repository->getPermissionResolver()->getCurrentUserReference()->getUserId(),
+            ]);
+        } catch (ForeignKeyConstraintViolationException $e) {
+            $this->markTestSkipped('This database has a foreign key that does not allow the location 0');
+        }
+
+        $this->assertEquals($expected, $bookmarkService->loadBookmarks());
     }
 }
