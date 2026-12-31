@@ -6,6 +6,7 @@
  */
 namespace eZ\Publish\Core\Persistence\Cache;
 
+use eZ\Publish\Core\Persistence\ExponentialDraftDetection;
 use eZ\Publish\SPI\Persistence\Content\Location;
 use eZ\Publish\SPI\Persistence\Content\Location\CreateStruct;
 use eZ\Publish\SPI\Persistence\Content\Location\Handler as LocationHandlerInterface;
@@ -14,7 +15,7 @@ use eZ\Publish\SPI\Persistence\Content\Location\UpdateStruct;
 /**
  * @see \eZ\Publish\SPI\Persistence\Content\Location\Handler
  */
-class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface
+class LocationHandler extends AbstractInMemoryPersistenceHandler implements LocationHandlerInterface, ExponentialDraftDetection
 {
     private const CONTENT_IDENTIFIER = 'content';
     private const LOCATION_IDENTIFIER = 'location';
@@ -257,6 +258,15 @@ class LocationHandler extends AbstractInMemoryPersistenceHandler implements Loca
         ]);
 
         return $this->persistenceHandler->locationHandler()->copySubtree($sourceId, $destinationParentId, $newOwnerId);
+    }
+
+    public function isDraftMadeInExponential(int $contentId, int $versionNo): bool
+    {
+        $this->logger->logCall(__METHOD__, ['content' => $contentId, 'version' => $versionNo]);
+        $handler = $this->persistenceHandler->locationHandler();
+
+        return $handler instanceof ExponentialDraftDetection
+            && $handler->isDraftMadeInExponential($contentId, $versionNo);
     }
 
     /**

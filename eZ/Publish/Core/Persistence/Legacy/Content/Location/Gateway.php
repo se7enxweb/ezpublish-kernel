@@ -29,6 +29,11 @@ abstract class Gateway
     const NODE_ASSIGNMENT_OP_CODE_SET = 9;
 
     /**
+     * Exponential writes this into the assignments of each draft it makes; a draft made here never has it.
+     */
+    const NODE_ASSIGNMENT_FROM_NODE_ID_EXPONENTIAL_DRAFT = -1;
+
+    /**
      * Returns an array with basic node data.
      *
      * @throws \eZ\Publish\API\Repository\Exceptions\NotFoundException
@@ -229,6 +234,11 @@ abstract class Gateway
      * @param int $type
      */
     abstract public function createNodeAssignment(CreateStruct $createStruct, $parentNodeId, $type = self::NODE_ASSIGNMENT_OP_CODE_CREATE_NOP);
+
+    /**
+     * Tells whether Exponential made the draft, going by its node assignments.
+     */
+    abstract public function isDraftMadeInExponential(int $contentId, int $versionNo): bool;
 
     /**
      * Deletes node assignment for given $contentId and $versionNo.

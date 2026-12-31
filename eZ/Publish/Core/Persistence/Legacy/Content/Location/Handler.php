@@ -12,6 +12,7 @@ use eZ\Publish\SPI\Persistence\Content\Location;
 use eZ\Publish\SPI\Persistence\Content\Location\CreateStruct;
 use eZ\Publish\SPI\Persistence\Content\Location\UpdateStruct;
 use eZ\Publish\SPI\Persistence\Content\Location\Handler as BaseLocationHandler;
+use eZ\Publish\Core\Persistence\ExponentialDraftDetection;
 use eZ\Publish\Core\Persistence\Legacy\Content\Handler as ContentHandler;
 use eZ\Publish\Core\Persistence\Legacy\Content\TreeHandler;
 use eZ\Publish\Core\Persistence\Legacy\Content\ObjectState\Handler as ObjectStateHandler;
@@ -23,7 +24,7 @@ use eZ\Publish\SPI\Persistence\Content\Location\Trashed;
 /**
  * The Location Handler interface defines operations on Location elements in the storage engine.
  */
-class Handler implements BaseLocationHandler
+class Handler implements BaseLocationHandler, ExponentialDraftDetection
 {
     /**
      * Gateway for handling location data.
@@ -344,6 +345,11 @@ class Handler implements BaseLocationHandler
         }
 
         return $copiedSubtreeRootLocation;
+    }
+
+    public function isDraftMadeInExponential(int $contentId, int $versionNo): bool
+    {
+        return $this->locationGateway->isDraftMadeInExponential($contentId, $versionNo);
     }
 
     /**
