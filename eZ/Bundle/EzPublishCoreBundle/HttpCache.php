@@ -12,6 +12,7 @@ use eZ\Publish\Core\MVC\Symfony\Cache\Http\LocationAwareStore;
 use eZ\Publish\Core\MVC\Symfony\Cache\Http\RequestAwarePurger;
 use eZ\Publish\Core\MVC\Symfony\Cache\Http\SymfonyCache\UserContextSubscriber;
 use FOS\HttpCacheBundle\SymfonyCache\EventDispatchingHttpCache;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -69,11 +70,53 @@ abstract class HttpCache extends EventDispatchingHttpCache
      */
     protected function isInternalRequestAllowed(Request $request)
     {
-        if (!$this->isInternalIPAllowed($request->getClientIp())) {
+        if (!$this->isClientAddressKnown($request) || !$this->isInternalIPAllowed($request->getClientIp())) {
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * Checks if getClientIp() is the address of the client, not that of a proxy in front of the site.
+     *
+     * For a forwarded request this is so when it comes from a trusted proxy (see Request::setTrustedProxies()) and
+     * the header with the address of the client is a trusted one.
+     *
+     * @param \Symfony\Component\HttpFoundation\Request $request
+     *
+     * @return bool
+     */
+    private function isClientAddressKnown(Request $request)
+    {
+        $isTrustedProxy = IpUtils::checkIp((string)$request->server->get('REMOTE_ADDR'), Request::getTrustedProxies());
+
+        foreach (['X-Forwarded-For', 'Forwarded'] as $header) {
+            if ($request->headers->has($header) && !($isTrustedProxy && $this->isTrustedHeader($header))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param string $header "X-Forwarded-For" or "Forwarded"
+     *
+     * @return bool
+     */
+    private function isTrustedHeader($header)
+    {
+        $isForwarded = $header === 'Forwarded';
+
+        // Symfony 3.3 and later
+        if (method_exists(Request::class, 'getTrustedHeaderSet')) {
+            return (bool)(Request::getTrustedHeaderSet() & ($isForwarded ? Request::HEADER_FORWARDED : Request::HEADER_X_FORWARDED_FOR));
+        }
+
+        $name = Request::getTrustedHeaderName($isForwarded ? Request::HEADER_FORWARDED : Request::HEADER_CLIENT_IP);
+
+        return strcasecmp(str_replace('_', '-', (string)$name), $header) === 0;
     }
 
     /**
