@@ -881,6 +881,32 @@ class DoctrineDatabase extends Gateway
         $query->prepare()->execute();
     }
 
+    public function isDraftMadeInExponential(int $contentId, int $versionNo): bool
+    {
+        $query = $this->handler->createSelectQuery();
+        $query
+            ->select($query->expr->count('*'))
+            ->from($this->handler->quoteTable('eznode_assignment'))
+            ->where(
+                $query->expr->eq(
+                    $this->handler->quoteColumn('contentobject_id'),
+                    $query->bindValue($contentId, null, \PDO::PARAM_INT)
+                ),
+                $query->expr->eq(
+                    $this->handler->quoteColumn('contentobject_version'),
+                    $query->bindValue($versionNo, null, \PDO::PARAM_INT)
+                ),
+                $query->expr->eq(
+                    $this->handler->quoteColumn('from_node_id'),
+                    $query->bindValue(self::NODE_ASSIGNMENT_FROM_NODE_ID_EXPONENTIAL_DRAFT, null, \PDO::PARAM_INT)
+                )
+            );
+        $statement = $query->prepare();
+        $statement->execute();
+
+        return (int)$statement->fetchColumn() > 0;
+    }
+
     /**
      * Deletes node assignment for given $contentId and $versionNo.
      *
