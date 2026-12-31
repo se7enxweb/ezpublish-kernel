@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace eZ\Publish\API\Repository\Tests;
 
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use eZ\Publish\API\Repository\Values\Bookmark\BookmarkList;
 
 /**
@@ -160,14 +159,27 @@ class BookmarkServiceTest extends BaseTest
         $bookmarkService = $repository->getBookmarkService();
         $expected = $bookmarkService->loadBookmarks();
 
+        // The database may have a foreign key that a database made by Exponential does not have
+        $connection = $this->getRawDatabaseConnection();
+        $platform = $connection->getDatabasePlatform()->getName();
+        $switch = [
+            'sqlite' => ['PRAGMA foreign_keys', 'PRAGMA foreign_keys = %d'],
+            'mysql' => ['SELECT @@foreign_key_checks', 'SET foreign_key_checks = %d'],
+        ];
+        if (!isset($switch[$platform])) {
+            $this->markTestSkipped('Needs a database that can store a bookmark of the location 0');
+        }
+        [$read, $write] = $switch[$platform];
+        $before = $connection->fetchColumn($read);
+        $connection->exec(sprintf($write, 0));
         try {
-            $this->getRawDatabaseConnection()->insert('ezcontentbrowsebookmark', [
+            $connection->insert('ezcontentbrowsebookmark', [
                 'name' => 'System page',
                 'node_id' => 0,
                 'user_id' => $repository->getPermissionResolver()->getCurrentUserReference()->getUserId(),
             ]);
-        } catch (ForeignKeyConstraintViolationException $e) {
-            $this->markTestSkipped('This database has a foreign key that does not allow the location 0');
+        } finally {
+            $connection->exec(sprintf($write, $before));
         }
 
         $this->assertEquals($expected, $bookmarkService->loadBookmarks());
