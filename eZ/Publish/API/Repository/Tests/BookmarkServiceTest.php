@@ -147,4 +147,41 @@ class BookmarkServiceTest extends BaseTest
             return $location->id;
         }, $bookmarks->items));
     }
+
+    /**
+     * Exponential bookmarks the pages of its administration with the location 0.
+     *
+     * @covers \eZ\Publish\Core\Repository\BookmarkService::loadBookmarks
+     */
+    public function testLoadBookmarksLeavesOutSystemPagesOfExponential()
+    {
+        $repository = $this->getRepository();
+        $bookmarkService = $repository->getBookmarkService();
+        $expected = $bookmarkService->loadBookmarks();
+
+        // The database may have a foreign key that a database made by Exponential does not have
+        $connection = $this->getRawDatabaseConnection();
+        $platform = $connection->getDatabasePlatform()->getName();
+        $switch = [
+            'sqlite' => ['PRAGMA foreign_keys', 'PRAGMA foreign_keys = %d'],
+            'mysql' => ['SELECT @@foreign_key_checks', 'SET foreign_key_checks = %d'],
+        ];
+        if (!isset($switch[$platform])) {
+            $this->markTestSkipped('Needs a database that can store a bookmark of the location 0');
+        }
+        [$read, $write] = $switch[$platform];
+        $before = $connection->fetchColumn($read);
+        $connection->exec(sprintf($write, 0));
+        try {
+            $connection->insert('ezcontentbrowsebookmark', [
+                'name' => 'System page',
+                'node_id' => 0,
+                'user_id' => $repository->getPermissionResolver()->getCurrentUserReference()->getUserId(),
+            ]);
+        } finally {
+            $connection->exec(sprintf($write, $before));
+        }
+
+        $this->assertEquals($expected, $bookmarkService->loadBookmarks());
+    }
 }

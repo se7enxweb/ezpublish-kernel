@@ -170,6 +170,93 @@ class DoctrineDatabaseTest extends TestCase
     }
 
     /**
+     * The rows are stored in reverse, and SQLite is told to reverse every result that has no order of its own.
+     * A query without a complete order therefore fails here every time, not only now and then.
+     *
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRole
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRoleByIdentifier
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRoleDraftByRoleId
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRoles
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRolesForContentObjects
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRoleAssignmentsByGroupId
+     * @covers \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase::loadRoleAssignmentsByRoleId
+     */
+    public function testRolesPoliciesAndAssignmentsHaveFixedOrder()
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/../../_fixtures/roles_in_reverse.php');
+
+        $connection = $this->getDatabaseConnection();
+        $isSqlite = $connection->getDatabasePlatform()->getName() === 'sqlite';
+        if ($isSqlite) {
+            $connection->exec('PRAGMA reverse_unordered_selects = ON');
+        }
+
+        try {
+            $this->assertFixedOrder($this->getDatabaseGateway());
+        } finally {
+            if ($isSqlite) {
+                $connection->exec('PRAGMA reverse_unordered_selects = OFF');
+            }
+        }
+    }
+
+    private function assertFixedOrder(DoctrineDatabase $gateway)
+    {
+        $role101 = [
+            [101, 201, 'Section', '2'],
+            [101, 201, 'Section', '1'],
+            [101, 201, 'Language', 'eng-US'],
+            [101, 202, null, null],
+        ];
+        $role102 = [[102, 203, null, null]];
+        $draft = [[103, 204, 'Section', '2'], [103, 204, 'Language', 'eng-US']];
+
+        $this->assertSame($role101, $this->getPolicyRows($gateway->loadRole(101)));
+        $this->assertSame($role101, $this->getPolicyRows($gateway->loadRoleByIdentifier('first')));
+        $this->assertSame($draft, $this->getPolicyRows($gateway->loadRoleDraftByRoleId(101)));
+        $this->assertSame(
+            array_merge($role101, $role102),
+            $this->getPolicyRows($gateway->loadRolesForContentObjects([301, 302]))
+        );
+
+        $roleIds = array_column($this->getPolicyRows($gateway->loadRoles()), 0);
+        $sortedRoleIds = $roleIds;
+        sort($sortedRoleIds);
+        $this->assertSame($sortedRoleIds, $roleIds);
+        $this->assertContains(105, $roleIds);
+
+        $this->assertSame([412, 413], $this->getIds($gateway->loadRoleAssignmentsByGroupId(303)));
+        $this->assertSame([411, 412], $this->getIds($gateway->loadRoleAssignmentsByRoleId(104)));
+    }
+
+    /**
+     * Reduces rows to role ID, policy ID, limitation and value.
+     *
+     * @param array $rows
+     *
+     * @return array
+     */
+    private function getPolicyRows(array $rows)
+    {
+        return array_map(
+            static function (array $row) {
+                return [
+                    (int)$row['ezrole_id'],
+                    $row['ezpolicy_id'] === null ? null : (int)$row['ezpolicy_id'],
+                    $row['ezpolicy_limitation_identifier'],
+                    $row['ezpolicy_limitation_value_value'],
+                ];
+            },
+            $rows
+        );
+    }
+
+    private function getIds(array $rows)
+    {
+        return array_map('intval', array_column($rows, 'id'));
+    }
+
+    /**
      * Returns a ready to test DoctrineDatabase gateway.
      *
      * @return \eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway\DoctrineDatabase
