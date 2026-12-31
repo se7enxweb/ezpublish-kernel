@@ -8,6 +8,7 @@ namespace eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway;
 
 use eZ\Publish\Core\Persistence\Legacy\User\Role\Gateway;
 use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
+use eZ\Publish\Core\Persistence\Database\SelectQuery;
 use eZ\Publish\SPI\Persistence\User\Policy;
 use eZ\Publish\SPI\Persistence\User\RoleUpdateStruct;
 use eZ\Publish\SPI\Persistence\User\Role;
@@ -150,6 +151,8 @@ class DoctrineDatabase extends Gateway
             )
         );
 
+        $this->sortByRoleAndPolicy($query);
+
         $statement = $query->prepare();
         $statement->execute();
 
@@ -219,6 +222,8 @@ class DoctrineDatabase extends Gateway
             )
         );
 
+        $this->sortByRoleAndPolicy($query);
+
         $statement = $query->prepare();
         $statement->execute();
 
@@ -273,6 +278,8 @@ class DoctrineDatabase extends Gateway
                 $query->bindValue($roleId, null, \PDO::PARAM_STR)
             )
         );
+
+        $this->sortByRoleAndPolicy($query);
 
         $statement = $query->prepare();
         $statement->execute();
@@ -340,6 +347,8 @@ class DoctrineDatabase extends Gateway
                 $this->handler->quoteColumn('id', 'ezpolicy_limitation')
             )
         )->where($roleVersionCondition);
+
+        $this->sortByRoleAndPolicy($query);
 
         $statement = $query->prepare();
         $statement->execute();
@@ -420,10 +429,26 @@ class DoctrineDatabase extends Gateway
             )
         );
 
+        $this->sortByRoleAndPolicy($query);
+
         $statement = $query->prepare();
         $statement->execute();
 
         return $statement->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Sorts the rows of a query for roles, so that every database returns policies and limitations in the same order.
+     *
+     * @param \eZ\Publish\Core\Persistence\Database\SelectQuery $query
+     */
+    private function sortByRoleAndPolicy(SelectQuery $query)
+    {
+        $query
+            ->orderBy($this->handler->quoteColumn('id', 'ezrole'))
+            ->orderBy($this->handler->quoteColumn('id', 'ezpolicy'))
+            ->orderBy($this->handler->quoteColumn('id', 'ezpolicy_limitation'))
+            ->orderBy($this->handler->quoteColumn('id', 'ezpolicy_limitation_value'));
     }
 
     /**
@@ -496,6 +521,8 @@ class DoctrineDatabase extends Gateway
             );
         }
 
+        $query->orderBy($this->handler->quoteColumn('id'));
+
         $statement = $query->prepare();
         $statement->execute();
 
@@ -526,6 +553,8 @@ class DoctrineDatabase extends Gateway
                 $query->bindValue($roleId, null, \PDO::PARAM_INT)
             )
         );
+
+        $query->orderBy($this->handler->quoteColumn('id'));
 
         $statement = $query->prepare();
         $statement->execute();
