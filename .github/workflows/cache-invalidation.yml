@@ -1,0 +1,56 @@
+name: Cache invalidation
+
+on:
+  pull_request:
+    branches: ['6.13']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: package
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: curl, xml, mbstring, ctype, intl
+          ini-values: memory_limit=1G, date.timezone=UTC, error_reporting=22527
+          tools: composer:v2, phpunit:9.6
+      # Symfony 3.4 and the cache packages only, not the requirements of this package.
+      # Composer's security check stays on.
+      - name: Install
+        run: |
+          mkdir project
+          cat > project/composer.json <<'JSON'
+          {
+            "require": {
+              "se7enxweb/friendsofsymfony-http-cache-bundle": "^1.3.18",
+              "se7enxweb/synergy": "^3.4.62"
+            },
+            "autoload": {
+              "psr-4": {
+                "eZ\\": "../package/eZ/"
+              }
+            }
+          }
+          JSON
+          composer install --working-dir=project --no-interaction --no-progress --prefer-dist
+          composer show --working-dir=project
+      # PHPUnit 9 requires the return type; nothing else of the test changes
+      - name: PHPUnit
+        run: |
+          sed -i -E 's/function (setUp|tearDown)\(\)$/function \1(): void/' package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+          phpunit --no-configuration --bootstrap project/vendor/autoload.php package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
