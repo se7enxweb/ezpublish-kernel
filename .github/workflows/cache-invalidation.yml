@@ -1,0 +1,66 @@
+name: Cache invalidation
+
+on:
+  pull_request:
+    branches: ['6.7']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: package
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: curl, xml, mbstring, ctype, intl
+          ini-values: memory_limit=1G, date.timezone=UTC, error_reporting=22527
+          tools: composer:v2, phpunit:9.6
+      # Symfony 3.4 and the cache packages only, not the requirements of this package.
+      # Composer's security check stays on. Accepted are exactly the 177 advisories that Exponential Platform Legacy
+      # v2.5.0.16 lists with a reason each in its composer.json; any other advisory stops this job.
+      - name: Keep Composer's security check on
+        run: |
+          echo "COMPOSER_NO_AUDIT=0" >> "$GITHUB_ENV"
+          echo "COMPOSER_NO_SECURITY_BLOCKING=0" >> "$GITHUB_ENV"
+      - name: Install
+        run: |
+          mkdir project
+          cat > project/composer.json <<'JSON'
+          {
+            "require": {
+              "se7enxweb/friendsofsymfony-http-cache-bundle": "^1.3.18",
+              "se7enxweb/synergy": "^3.4.62"
+            },
+            "autoload": {
+              "psr-4": {
+                "eZ\\": "../package/eZ/"
+              }
+            }
+          }
+          JSON
+          curl -fsSL --retry 3 -o accepted.json https://raw.githubusercontent.com/se7enxweb/exponential-platform-legacy/569a7d61f63197c0168442509f432324d24ecbc0/composer.json
+          jq -e '(.config.audit.ignore | length) == 177 and (.config.policy.advisories["ignore-id"] | length) == 177' accepted.json
+          jq -s '.[0] + {config: {audit: .[1].config.audit, policy: .[1].config.policy}}' project/composer.json accepted.json > project/new.json
+          mv project/new.json project/composer.json
+          composer install --working-dir=project --no-interaction --no-progress --prefer-dist
+          composer audit --working-dir=project --locked --abandoned=report
+          composer show --working-dir=project
+      # PHPUnit 9 requires the return type; nothing else of the test changes
+      - name: PHPUnit
+        run: |
+          sed -i -E 's/function (setUp|tearDown)\(\)$/function \1(): void/' package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
+          phpunit --no-configuration --bootstrap project/vendor/autoload.php package/eZ/Bundle/EzPublishCoreBundle/Tests/HttpCacheTest.php
