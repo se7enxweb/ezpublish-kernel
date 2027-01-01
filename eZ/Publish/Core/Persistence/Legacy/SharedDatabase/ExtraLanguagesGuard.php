@@ -9,7 +9,12 @@ declare(strict_types=1);
 namespace eZ\Publish\Core\Persistence\Legacy\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
+use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 
@@ -39,7 +44,21 @@ class ExtraLanguagesGuard
         'Exponential Platform does not support that: saving here would remove translations. Make the change in ' .
         'Exponential, or update Exponential Platform to a version that supports more than 62 languages.';
 
+    public const UNREADABLE_MESSAGE = 'It could not be read from the database whether this website uses more than 62 ' .
+        'languages. Going on without knowing it could lose translations, so nothing was saved. This is usually ' .
+        'temporary: try again in a moment. If it stays, the log of the website names the reason.';
+
+    public const MISSING_RIGHT_MESSAGE = 'The database user is not allowed to read the table ezsite_data. ' .
+        'It says whether this website uses more than 62 languages, and going on without knowing it could lose ' .
+        'translations, so nothing was saved. Give the database user the right to read this table.';
+
     private const TABLES = ['ezsite_data'];
+
+    /** The state of PostgreSQL for a missing right */
+    private const SQL_STATE_NO_RIGHT = '42501';
+
+    /** The errors of MySQL and MariaDB for a table and a column */
+    private const ERRORS_NO_RIGHT = [1142, 1143];
 
     /** Seconds for which the answer is kept in the cache, and in a process that runs long. */
     private const CACHE_LIFETIME = 300;
@@ -51,6 +70,12 @@ class ExtraLanguagesGuard
     /** @var CacheItemPoolInterface|null */
     private $cache;
 
+    /** @var LoggerInterface|null */
+    private $logger;
+
+    /** @var bool */
+    private $isFailureLogged = false;
+
     /** @var bool */
     private $isEnabled = false;
 
@@ -59,14 +84,16 @@ class ExtraLanguagesGuard
 
     public function __construct(
         Connection $connection,
-        ?CacheItemPoolInterface $cache = null
+        ?CacheItemPoolInterface $cache = null,
+        ?LoggerInterface $logger = null
     ) {
         $this->connection = $connection;
         $this->cache = $cache;
+        $this->logger = $logger;
     }
 
     /**
-     * @throws RuntimeException if the database has more than 62 languages switched on
+     * @throws RuntimeException if the database has more than 62 languages switched on, or if that cannot be read
      */
     public function refuseSaving(): void
     {
@@ -81,7 +108,9 @@ class ExtraLanguagesGuard
     }
 
     /**
-     * When the state cannot be read, saving goes on as before.
+     * A database without the table for the state has no such languages.
+     *
+     * @throws RuntimeException if the state cannot be read. The next one to save asks again.
      */
     private function find(): bool
     {
@@ -100,7 +129,20 @@ class ExtraLanguagesGuard
         try {
             $isEnabled = $this->read();
         } catch (Throwable $e) {
-            return false;
+            if ($this->logger !== null && !$this->isFailureLogged) {
+                $this->isFailureLogged = true;
+                $this->logger->warning(
+                    'It could not be read whether this website uses more than 62 languages: {message}. Until it can be ' .
+                    'read, nothing is saved.',
+                    ['message' => $e->getMessage(), 'exception' => $e]
+                );
+            }
+
+            throw new RuntimeException(
+                $this->isMissingRight($e) ? self::MISSING_RIGHT_MESSAGE : self::UNREADABLE_MESSAGE,
+                0,
+                $e
+            );
         }
 
         try {
@@ -118,20 +160,63 @@ class ExtraLanguagesGuard
 
     private function read(): bool
     {
-        $schemaManager = $this->connection->getSchemaManager();
+        $missingRight = null;
         foreach (self::TABLES as $table) {
-            // A failed query would end the transaction on PostgreSQL
-            if ($schemaManager->tablesExist([$table])) {
+            if (!$this->canExist($table)) {
+                continue;
+            }
+
+            try {
                 $state = $this->connection->fetchOne(
                     'SELECT value FROM ' . $table . ' WHERE name = ?',
                     [self::STATE_NAME]
                 );
-
-                return in_array($state, [self::STATE_ENABLED, self::STATE_PENDING], true);
+            } catch (TableNotFoundException $e) {
+                continue;
+            } catch (DriverException $e) {
+                // On PostgreSQL the table is there for certain, and the transaction can read no other one
+                if (!$this->isMissingRight($e) || $this->connection->getDatabasePlatform() instanceof PostgreSqlPlatform) {
+                    throw $e;
+                }
+                // MySQL says the same of a table that does not exist when the user has rights on single tables only
+                $missingRight = $e;
+                continue;
             }
+
+            return in_array($state, [self::STATE_ENABLED, self::STATE_PENDING], true);
+        }
+
+        if ($missingRight !== null) {
+            throw $missingRight;
         }
 
         return false;
+    }
+
+    /**
+     * MySQL and PostgreSQL leave a table out of their lists that the user is not allowed to read.
+     */
+    private function canExist(string $table): bool
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        if ($platform instanceof MySqlPlatform) {
+            // The query itself tells: when it fails, it does no harm there
+            return true;
+        }
+        if ($platform instanceof PostgreSqlPlatform) {
+            // A failed query would end the transaction. This function finds the table without a right to it.
+            return $this->connection->fetchOne('SELECT to_regclass(?)', [$table]) !== null;
+        }
+
+        return $this->connection->getSchemaManager()->tablesExist([$table]);
+    }
+
+    private function isMissingRight(Throwable $e): bool
+    {
+        return $e instanceof DriverException && (
+            $e->getSQLState() === self::SQL_STATE_NO_RIGHT
+            || in_array((int)$e->getErrorCode(), self::ERRORS_NO_RIGHT, true)
+        );
     }
 
     /**

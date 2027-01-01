@@ -10,10 +10,15 @@ namespace eZ\Publish\Core\Persistence\Legacy\Tests\SharedDatabase;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Platforms\MySqlPlatform;
+use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use eZ\Publish\Core\Persistence\Legacy\Content;
 use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -39,15 +44,65 @@ final class ExtraLanguagesGuardTest extends TestCase
         $this->assertRefuses(new ExtraLanguagesGuard($this->createDatabase('pending')));
     }
 
-    public function testSavingGoesOnWhenTheStateCannotBeRead(): void
+    public function testSavingWithoutTheTable(): void
     {
         $this->assertSaves(new ExtraLanguagesGuard(
             DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])
         ));
+    }
 
+    public function testNothingIsSavedWhileTheStateCannotBeRead(): void
+    {
+        /** @var bool $isAway */
+        $isAway = true;
         $connection = $this->createMock(Connection::class);
-        $connection->method('getSchemaManager')->willThrowException(new RuntimeException('No connection'));
-        $this->assertSaves(new ExtraLanguagesGuard($connection));
+        $connection->method('getParams')->willReturn(['dbname' => 'site']);
+        $connection->method('getDatabasePlatform')->willReturn(new MySqlPlatform());
+        $connection->method('fetchOne')->willReturnCallback(static function () use (&$isAway) {
+            if ($isAway) {
+                throw new LogicException('The database is away');
+            }
+
+            return false;
+        });
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning');
+        $cache = new ArrayAdapter();
+        $guard = new ExtraLanguagesGuard($connection, $cache, $logger);
+
+        $this->assertRefuses($guard, ExtraLanguagesGuard::UNREADABLE_MESSAGE);
+        $this->assertRefuses($guard, ExtraLanguagesGuard::UNREADABLE_MESSAGE);
+
+        // Asked again each time, and an answer in the cache is used afterwards
+        $isAway = false;
+        $this->assertSaves($guard);
+        $isAway = true;
+        $this->assertSaves(new ExtraLanguagesGuard($connection, $cache));
+    }
+
+    public function testTheMessageNamesTheMissingRight(): void
+    {
+        $mySql = $this->createMock(Connection::class);
+        $mySql->method('getDatabasePlatform')->willReturn(new MySqlPlatform());
+        $mySql->method('fetchOne')->willThrowException($this->createException('42000', 1142));
+        $this->assertRefuses(new ExtraLanguagesGuard($mySql), ExtraLanguagesGuard::MISSING_RIGHT_MESSAGE);
+
+        $postgreSql = $this->createMock(Connection::class);
+        $postgreSql->method('getDatabasePlatform')->willReturn(new PostgreSqlPlatform());
+        $denied = $this->createException('42501', 7);
+        $isAborted = false;
+        $postgreSql->method('fetchOne')->willReturnCallback(static function (string $sql) use ($denied, &$isAborted) {
+            if ($isAborted) {
+                throw new LogicException('The transaction is aborted');
+            }
+            if (strpos($sql, 'to_regclass') !== false) {
+                return 'ezsite_data';
+            }
+            $isAborted = true;
+
+            throw $denied;
+        });
+        $this->assertRefuses(new ExtraLanguagesGuard($postgreSql), ExtraLanguagesGuard::MISSING_RIGHT_MESSAGE);
     }
 
     public function testStateIsReadOnce(): void
@@ -226,12 +281,14 @@ final class ExtraLanguagesGuardTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    private function assertRefuses(ExtraLanguagesGuard $guard): void
-    {
+    private function assertRefuses(
+        ExtraLanguagesGuard $guard,
+        string $message = ExtraLanguagesGuard::MESSAGE
+    ): void {
         try {
             $guard->refuseSaving();
         } catch (RuntimeException $e) {
-            self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage());
+            self::assertSame($message, $e->getMessage());
 
             return;
         }
@@ -248,10 +305,22 @@ final class ExtraLanguagesGuardTest extends TestCase
         $database = $this->createDatabase($state);
         $connection = $this->createMock(Connection::class);
         $connection->method('getParams')->willReturn($params);
+        $connection->method('getDatabasePlatform')->willReturn($database->getDatabasePlatform());
         $connection->method('getSchemaManager')->willReturn($database->getSchemaManager());
         $connection->method('fetchOne')->willReturnCallback([$database, 'fetchOne']);
 
         return $connection;
+    }
+
+    private function createException(
+        string $sqlState,
+        int $code
+    ): DriverException {
+        $exception = $this->createMock(DriverException::class);
+        $exception->method('getErrorCode')->willReturn($code);
+        $exception->method('getSQLState')->willReturn($sqlState);
+
+        return $exception;
     }
 
     private function createDatabase(?string $state): Connection

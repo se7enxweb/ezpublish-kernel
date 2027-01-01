@@ -60,6 +60,7 @@ services:
         arguments:
             - '@ezpublish.api.storage_engine.legacy.connection'
             - '@?ezpublish.cache_pool'
+            - '@?logger'
 
     ezpublish.api.storage_engine.legacy.connection:
         class: "%ezpublish.persistence.connection.class%"
