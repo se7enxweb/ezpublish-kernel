@@ -283,6 +283,21 @@ class DoctrineDatabase extends Gateway
     }
 
     /**
+     * Returns the names or descriptions of a type as they are stored, with the always available language.
+     *
+     * @param array<string, string>|null $texts
+     *
+     * @return array<string, string>|null
+     */
+    private function getStoredTexts(Type $type, ?array $texts): ?array
+    {
+        return $this->languageMaskGenerator->addAlwaysAvailableLanguage(
+            $texts,
+            $this->languageMaskGenerator->getLanguageCode((int)$type->initialLanguageId)
+        );
+    }
+
+    /**
      * Inserts data into contentclass_name.
      *
      * @param int $typeId
@@ -353,7 +368,7 @@ class DoctrineDatabase extends Gateway
             );
         }
 
-        $this->insertTypeNameData($typeId, $type->status, $type->name);
+        $this->insertTypeNameData($typeId, $type->status, $this->getStoredTexts($type, $type->name) ?? []);
 
         // $typeId passed as the argument could still be non-int
         return (int)$typeId;
@@ -367,12 +382,14 @@ class DoctrineDatabase extends Gateway
      */
     protected function setCommonTypeColumns(Query $q, ValueObject $type)
     {
+        $names = $this->getStoredTexts($type, $type->name);
+
         $q->set(
             $this->dbHandler->quoteColumn('serialized_name_list'),
-            $q->bindValue(serialize($type->name))
+            $q->bindValue(serialize($names))
         )->set(
             $this->dbHandler->quoteColumn('serialized_description_list'),
-            $q->bindValue(serialize($type->description))
+            $q->bindValue(serialize($this->getStoredTexts($type, $type->description)))
         )->set(
             $this->dbHandler->quoteColumn('identifier'),
             $q->bindValue($type->identifier)
@@ -397,7 +414,7 @@ class DoctrineDatabase extends Gateway
         )->set(
             $this->dbHandler->quoteColumn('language_mask'),
             $q->bindValue(
-                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes($type->languageCodes, array_key_exists('always-available', $type->name)),
+                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes($type->languageCodes, isset($names['always-available'])),
                 null,
                 \PDO::PARAM_INT
             )
@@ -673,12 +690,21 @@ class DoctrineDatabase extends Gateway
         FieldDefinition $fieldDefinition,
         StorageFieldDefinition $storageFieldDef
     ) {
+        $names = $this->languageMaskGenerator->addAlwaysAvailableLanguage(
+            $fieldDefinition->name,
+            $fieldDefinition->mainLanguageCode
+        );
+        $descriptions = $this->languageMaskGenerator->addAlwaysAvailableLanguage(
+            $fieldDefinition->description,
+            $fieldDefinition->mainLanguageCode
+        );
+
         $q->set(
             $this->dbHandler->quoteColumn('serialized_name_list'),
-            $q->bindValue(serialize($fieldDefinition->name))
+            $q->bindValue(serialize($names))
         )->set(
             $this->dbHandler->quoteColumn('serialized_description_list'),
-            $q->bindValue(serialize($fieldDefinition->description))
+            $q->bindValue(serialize($descriptions))
         )->set(
             $this->dbHandler->quoteColumn('identifier'),
             $q->bindValue($fieldDefinition->identifier)
@@ -1022,7 +1048,7 @@ class DoctrineDatabase extends Gateway
         $q->prepare()->execute();
 
         $this->deleteTypeNameData($typeId, $status);
-        $this->insertTypeNameData($typeId, $status, $type->name);
+        $this->insertTypeNameData($typeId, $status, $this->getStoredTexts($type, $type->name) ?? []);
     }
 
     public function loadTypesListData(array $typeIds): array
