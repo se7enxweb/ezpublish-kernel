@@ -81,4 +81,20 @@ final class CoreInstallerSqliteTest extends TestCase
             );
         }
     }
+
+    /**
+     * @dataProvider provideDatabases
+     */
+    public function testStartPageHasTheNameOfTheProduct(string $database): void
+    {
+        $data = (string)file_get_contents(__DIR__ . "/../../../../../data/$database/cleandata.sql");
+
+        self::assertStringContainsString("'Exponential Platform'", $data);
+        self::assertSame(0, preg_match('/\\bez platform\\b/i', $data));
+    }
+
+    public function provideDatabases(): array
+    {
+        return [['mysql'], ['postgresql'], ['sqlite']];
+    }
 }
