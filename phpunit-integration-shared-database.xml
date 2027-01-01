@@ -1,0 +1,25 @@
+<?xml version = '1.0' encoding = 'utf-8'?>
+<!-- Needs EXPONENTIAL_DIR, the path of a checkout of https://github.com/se7enxweb/exponential, and drops every table of DATABASE_URL -->
+<phpunit backupGlobals="false"
+         backupStaticAttributes="false"
+         bootstrap="bootstrap.php"
+         processIsolation="false"
+         convertErrorsToExceptions="true"
+         convertNoticesToExceptions="true"
+         convertWarningsToExceptions="true"
+         colors="true"
+         failOnWarning="true"
+         >
+    <php>
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="disabled"/>
+        <ini name="error_reporting" value="-1" />
+        <env name="DATABASE_URL" value="sqlite://i@i/var/test-shared-database.db" />
+        <env name="KERNEL_CLASS" value="Ibexa\Tests\Integration\SharedDatabase\TestKernel"/>
+        <env name="SEARCH_ENGINE" value="legacy"/>
+    </php>
+    <testsuites>
+        <testsuite name="integration_shared_database">
+            <directory>tests/integration/SharedDatabase</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

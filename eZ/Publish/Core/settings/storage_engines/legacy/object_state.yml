@@ -25,10 +25,12 @@ services:
         class: "%ezpublish.persistence.legacy.object_state.mapper.class%"
         arguments:
             - "@ezpublish.spi.persistence.legacy.language.handler"
+            - '@ezpublish.persistence.legacy.language.extra_languages'
 
     ezpublish.spi.persistence.legacy.object_state.handler:
         class: "%ezpublish.spi.persistence.legacy.object_state.handler.class%"
         arguments:
             - "@ezpublish.persistence.legacy.object_state.gateway"
             - "@ezpublish.persistence.legacy.object_state.mapper"
+            - '@ezpublish.persistence.legacy.language.extra_languages'
         lazy: true

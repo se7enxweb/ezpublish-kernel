@@ -6,6 +6,8 @@
  */
 namespace eZ\Publish\Core\Persistence\Legacy\Content\ObjectState;
 
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
 use eZ\Publish\SPI\Persistence\Content\ObjectState;
 use eZ\Publish\SPI\Persistence\Content\ObjectState\Group;
 use eZ\Publish\SPI\Persistence\Content\ObjectState\InputStruct;
@@ -24,12 +26,20 @@ class Mapper
     protected $languageHandler;
 
     /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * Creates a new mapper.
      *
      * @param \eZ\Publish\SPI\Persistence\Content\Language\Handler $languageHandler
      */
-    public function __construct(LanguageHandler $languageHandler)
-    {
+    public function __construct(
+        LanguageHandler $languageHandler,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->languageHandler = $languageHandler;
     }
 
@@ -66,6 +76,8 @@ class Mapper
             $objectState->name[$languageCode] = $stateTranslation['ezcobj_state_language_name'];
             $objectState->description[$languageCode] = $stateTranslation['ezcobj_state_language_description'];
         }
+
+        $this->addExtraLanguages($objectState, Gateway::OBJECT_STATE);
 
         return $objectState;
     }
@@ -121,6 +133,8 @@ class Mapper
             $objectStateGroup->name[$languageCode] = $groupTranslation['ezcobj_state_group_language_name'];
             $objectStateGroup->description[$languageCode] = $groupTranslation['ezcobj_state_group_language_description'];
         }
+
+        $this->addExtraLanguages($objectStateGroup, Gateway::OBJECT_STATE_GROUP);
 
         return $objectStateGroup;
     }
@@ -189,5 +203,24 @@ class Mapper
         }
 
         return $objectState;
+    }
+
+    /**
+     * Adds the languages that have no bit in the language mask.
+     *
+     * @param ObjectState|Group $item
+     */
+    private function addExtraLanguages(
+        $item,
+        int $ownerType
+    ): void {
+        $translations = $this->extraLanguages === null
+            ? []
+            : $this->extraLanguages->loadObjectStateTranslations($ownerType, [$item->id]);
+        foreach ($translations[$item->id] ?? [] as $languageCode => $translation) {
+            $item->languageCodes[] = $languageCode;
+            $item->name[$languageCode] = $translation['name'];
+            $item->description[$languageCode] = $translation['description'];
+        }
     }
 }

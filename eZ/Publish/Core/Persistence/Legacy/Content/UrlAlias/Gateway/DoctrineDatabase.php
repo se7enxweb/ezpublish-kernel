@@ -223,6 +223,10 @@ class DoctrineDatabase extends Gateway
                     $query->bindValue(1, null, \PDO::PARAM_INT)
                 )
             )
+        )->orderBy(
+            $this->dbHandler->quoteColumn('parent')
+        )->orderBy(
+            $this->dbHandler->quoteColumn('text_md5')
         )->limit(
             $limit,
             $offset
@@ -277,7 +281,7 @@ class DoctrineDatabase extends Gateway
         $statement->execute();
         $row = $statement->fetch(\PDO::FETCH_ASSOC);
 
-        return strlen($row['text']) == 0 && $row['parent'] == 0;
+        return $row !== false && strlen($row['text']) == 0 && $row['parent'] == 0;
     }
 
     /**

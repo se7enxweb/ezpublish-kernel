@@ -1503,4 +1503,59 @@ tables:
             status: { type: integer, nullable: true }
             user_id: { type: integer, nullable: false, options: { default: '0' } }
             workflow_id: { type: integer, nullable: false, options: { default: '0' } }
-
+    # Content languages beyond the 62 that have a bit in the language masks. The same tables as in Exponential.
+    exp_language:
+        uniqueConstraints:
+            exp_language_locale: { fields: [locale] }
+        id:
+            id: { type: bigint, nullable: false, options: { default: '0' } }
+        fields:
+            disabled: { type: integer, nullable: false, options: { default: '0' } }
+            locale: { type: string, nullable: false, length: 20, options: { default: '' } }
+            name: { type: string, nullable: false, length: 255, options: { default: '' } }
+    exp_content_translation:
+        indexes:
+            exp_content_translation_lang: { fields: [language_id, contentobject_id] }
+        id:
+            contentobject_id: { type: integer, nullable: false, options: { default: '0' } }
+            version: { type: integer, nullable: false, options: { default: '0' } }
+            language_id: { type: bigint, nullable: false, options: { default: '0' } }
+        fields:
+            is_edited: { type: integer, nullable: false, options: { default: '0' } }
+    exp_class_translation:
+        indexes:
+            exp_class_translation_lang: { fields: [language_id] }
+        id:
+            contentclass_id: { type: integer, nullable: false, options: { default: '0' } }
+            contentclass_version: { type: integer, nullable: false, options: { default: '0' } }
+            language_id: { type: bigint, nullable: false, options: { default: '0' } }
+        fields:
+            name: { type: string, nullable: false, length: 255, options: { default: '' } }
+    exp_state_translation:
+        indexes:
+            exp_state_translation_lang: { fields: [language_id] }
+        id:
+            owner_type: { type: integer, nullable: false, options: { default: '0' } }
+            owner_id: { type: integer, nullable: false, options: { default: '0' } }
+            language_id: { type: bigint, nullable: false, options: { default: '0' } }
+        fields:
+            description: { type: text, nullable: true, length: 0 }
+            name: { type: string, nullable: false, length: 45, options: { default: '' } }
+    exp_urlalias:
+        indexes:
+            exp_urlalias_action: { fields: [action, is_original] }
+            exp_urlalias_id: { fields: [id] }
+            exp_urlalias_lang: { fields: [language_id] }
+        id:
+            parent: { type: integer, nullable: false, options: { default: '0' } }
+            text_md5: { type: string, nullable: false, length: 32, options: { default: '' } }
+            language_id: { type: bigint, nullable: false, options: { default: '0' } }
+        fields:
+            action: { type: string, nullable: false, length: 255, options: { default: '' } }
+            action_type: { type: string, nullable: false, length: 32, options: { default: '' } }
+            alias_redirects: { type: integer, nullable: false, options: { default: '1' } }
+            id: { type: integer, nullable: false, options: { default: '0' } }
+            is_alias: { type: integer, nullable: false, options: { default: '0' } }
+            is_original: { type: integer, nullable: false, options: { default: '0' } }
+            link: { type: integer, nullable: false, options: { default: '0' } }
+            text: { type: text, nullable: false, length: 0 }

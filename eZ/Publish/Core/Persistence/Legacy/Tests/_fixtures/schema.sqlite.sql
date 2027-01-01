@@ -590,3 +590,69 @@ CREATE TABLE ezcontentclass_attribute_ml (
 
 CREATE INDEX ezcontentclass_attribute_ml_language_id ON ezcontentclass_attribute_ml (language_id);
 CREATE INDEX ezcontentclass_attribute_ml_id ON ezcontentclass_attribute_ml (contentclass_attribute_id, version, language_id);
+
+CREATE TABLE exp_language (
+  id integer NOT NULL DEFAULT 0,
+  disabled integer NOT NULL DEFAULT 0,
+  locale text(20) NOT NULL DEFAULT '',
+  name text(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX exp_language_locale ON exp_language (locale);
+
+CREATE TABLE exp_content_translation (
+  contentobject_id integer NOT NULL DEFAULT 0,
+  version integer NOT NULL DEFAULT 0,
+  language_id integer NOT NULL DEFAULT 0,
+  is_edited integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (contentobject_id, version, language_id)
+);
+
+CREATE INDEX exp_content_translation_lang ON exp_content_translation (language_id, contentobject_id);
+
+CREATE TABLE exp_class_translation (
+  contentclass_id integer NOT NULL DEFAULT 0,
+  contentclass_version integer NOT NULL DEFAULT 0,
+  language_id integer NOT NULL DEFAULT 0,
+  name text(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (contentclass_id, contentclass_version, language_id)
+);
+
+CREATE INDEX exp_class_translation_lang ON exp_class_translation (language_id);
+
+CREATE TABLE exp_state_translation (
+  owner_type integer NOT NULL DEFAULT 0,
+  owner_id integer NOT NULL DEFAULT 0,
+  language_id integer NOT NULL DEFAULT 0,
+  description text DEFAULT NULL,
+  name text(45) NOT NULL DEFAULT '',
+  PRIMARY KEY (owner_type, owner_id, language_id)
+);
+
+CREATE INDEX exp_state_translation_lang ON exp_state_translation (language_id);
+
+CREATE TABLE exp_urlalias (
+  parent integer NOT NULL DEFAULT 0,
+  text_md5 text(32) NOT NULL DEFAULT '',
+  language_id integer NOT NULL DEFAULT 0,
+  action text(255) NOT NULL DEFAULT '',
+  action_type text(32) NOT NULL DEFAULT '',
+  alias_redirects integer NOT NULL DEFAULT 1,
+  id integer NOT NULL DEFAULT 0,
+  is_alias integer NOT NULL DEFAULT 0,
+  is_original integer NOT NULL DEFAULT 0,
+  link integer NOT NULL DEFAULT 0,
+  text text NOT NULL,
+  PRIMARY KEY (parent, text_md5, language_id)
+);
+
+CREATE INDEX exp_urlalias_action ON exp_urlalias (action, is_original);
+CREATE INDEX exp_urlalias_id ON exp_urlalias (id);
+CREATE INDEX exp_urlalias_lang ON exp_urlalias (language_id);
+
+CREATE TABLE ezsite_data (
+  name text(60) NOT NULL DEFAULT '',
+  value text NOT NULL,
+  PRIMARY KEY (name)
+);

@@ -6,6 +6,7 @@
  */
 namespace eZ\Publish\Core\Persistence\Legacy\Content\Type;
 
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use eZ\Publish\Core\Persistence\Legacy\Content\MultilingualStorageFieldDefinition;
 use eZ\Publish\SPI\Persistence\Content\Type;
@@ -35,13 +36,22 @@ class Mapper
     private $maskGenerator;
 
     /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * Creates a new content type mapper.
      *
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\FieldValue\ConverterRegistry $converterRegistry
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator $maskGenerator
      */
-    public function __construct(ConverterRegistry $converterRegistry, MaskGenerator $maskGenerator)
-    {
+    public function __construct(
+        ConverterRegistry $converterRegistry,
+        MaskGenerator $maskGenerator,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->converterRegistry = $converterRegistry;
         $this->maskGenerator = $maskGenerator;
     }
@@ -135,8 +145,13 @@ class Mapper
             }
         }
 
+        $extraNames = $this->extraLanguages === null ? [] : $this->extraLanguages->loadContentTypeNames(array_keys($types));
         foreach ($types as $type) {
             sort($type->groupIds);
+            foreach ($extraNames[$type->id][$type->status] ?? [] as $languageCode => $name) {
+                $type->languageCodes[] = $languageCode;
+                $type->name[$languageCode] = $type->name[$languageCode] ?? $name;
+            }
         }
 
         if ($keepTypeIdAsKey) {

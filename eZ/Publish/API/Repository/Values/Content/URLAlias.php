@@ -45,7 +45,8 @@ class URLAlias extends ValueObject
     protected $type;
 
     /**
-     * If type = URLAlias::LOCATION it is a Location id
+     * If type = URLAlias::LOCATION it is a Location id,
+     * if type = URLAlias::VIRTUAL there is none (null): the path only has other URL aliases below it,
      * otherwise a string (e.g. /content/search).
      *
      * @var mixed

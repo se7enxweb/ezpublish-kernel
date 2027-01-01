@@ -87,6 +87,7 @@
             "Ibexa\\Tests\\Integration\\IO\\": "tests/integration/IO",
             "Ibexa\\Tests\\Integration\\Installer\\": "tests/integration/Installer",
             "Ibexa\\Tests\\Integration\\LegacySearchEngine\\": "tests/integration/LegacySearchEngine",
+            "Ibexa\\Tests\\Integration\\SharedDatabase\\": "tests/integration/SharedDatabase",
             "Ibexa\\Tests\\Core\\": "tests/lib"
         }
     },

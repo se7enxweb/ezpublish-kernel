@@ -6,6 +6,9 @@
  */
 namespace eZ\Publish\Core\Persistence\Legacy\Content\Language;
 
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway\NoFreePlaceException;
 use eZ\Publish\SPI\Persistence\Content\Language;
 use eZ\Publish\SPI\Persistence\Content\Language\Handler as BaseLanguageHandler;
 use eZ\Publish\SPI\Persistence\Content\Language\CreateStruct;
@@ -32,13 +35,22 @@ class Handler implements BaseLanguageHandler
     protected $languageMapper;
 
     /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * Creates a new Language Handler.
      *
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\Gateway $languageGateway
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\Mapper $languageMapper
      */
-    public function __construct(Gateway $languageGateway, Mapper $languageMapper)
-    {
+    public function __construct(
+        Gateway $languageGateway,
+        Mapper $languageMapper,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->languageGateway = $languageGateway;
         $this->languageMapper = $languageMapper;
     }
@@ -55,7 +67,14 @@ class Handler implements BaseLanguageHandler
         $language = $this->languageMapper->createLanguageFromCreateStruct(
             $struct
         );
-        $language->id = $this->languageGateway->insertLanguage($language);
+        try {
+            $language->id = $this->languageGateway->insertLanguage($language);
+        } catch (NoFreePlaceException $e) {
+            if ($this->extraLanguages === null || $this->extraLanguages->isEnabled() !== true) {
+                throw $e;
+            }
+            $language->id = $this->extraLanguages->createLanguage($language);
+        }
 
         return $language;
     }
@@ -67,6 +86,12 @@ class Handler implements BaseLanguageHandler
      */
     public function update(Language $language)
     {
+        if ($this->extraLanguages !== null && LanguageSet::isExtraId((int)$language->id)) {
+            $this->extraLanguages->updateLanguage($language);
+
+            return;
+        }
+
         $this->languageGateway->updateLanguage($language);
     }
 
@@ -81,9 +106,7 @@ class Handler implements BaseLanguageHandler
      */
     public function load($id)
     {
-        $languages = $this->languageMapper->extractLanguagesFromRows(
-            $this->languageGateway->loadLanguageListData([$id])
-        );
+        $languages = $this->languageMapper->extractLanguagesFromRows($this->loadRowsByIds([$id]));
 
         if (count($languages) < 1) {
             throw new NotFoundException('Language', $id);
@@ -98,7 +121,7 @@ class Handler implements BaseLanguageHandler
     public function loadList(array $ids): iterable
     {
         return $this->languageMapper->extractLanguagesFromRows(
-            $this->languageGateway->loadLanguageListData($ids),
+            $this->loadRowsByIds($ids),
             'id'
         );
     }
@@ -115,7 +138,7 @@ class Handler implements BaseLanguageHandler
     public function loadByLanguageCode($languageCode)
     {
         $languages = $this->languageMapper->extractLanguagesFromRows(
-            $this->languageGateway->loadLanguageListDataByLanguageCode([$languageCode])
+            $this->loadRowsByLanguageCodes([$languageCode])
         );
 
         if (count($languages) < 1) {
@@ -131,7 +154,7 @@ class Handler implements BaseLanguageHandler
     public function loadListByLanguageCodes(array $languageCodes): iterable
     {
         return $this->languageMapper->extractLanguagesFromRows(
-            $this->languageGateway->loadLanguageListDataByLanguageCode($languageCodes)
+            $this->loadRowsByLanguageCodes($languageCodes)
         );
     }
 
@@ -142,9 +165,68 @@ class Handler implements BaseLanguageHandler
      */
     public function loadAll()
     {
-        return $this->languageMapper->extractLanguagesFromRows(
-            $this->languageGateway->loadAllLanguagesData()
-        );
+        $rows = array_values($this->languageGateway->loadAllLanguagesData());
+        $extraRows = $this->loadExtraRows();
+        if ($extraRows !== []) {
+            // Of two languages with one code, the one with a bit counts
+            $codes = array_column($rows, 'locale');
+            array_push($rows, ...array_filter($extraRows, static function (array $row) use ($codes): bool {
+                return !in_array($row['locale'], $codes, true);
+            }));
+        }
+
+        return $this->languageMapper->extractLanguagesFromRows($rows);
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function loadRowsByIds(array $ids): array
+    {
+        $extraIds = array_filter($ids, static function ($id): bool {
+            return LanguageSet::isExtraId((int)$id);
+        });
+        if ($extraIds === []) {
+            return self::toList($this->languageGateway->loadLanguageListData($ids));
+        }
+
+        $rows = [];
+        foreach ($this->loadExtraRows() as $row) {
+            if (in_array($row['id'], array_map('intval', $extraIds), true)) {
+                $rows[] = $row;
+            }
+        }
+        $otherIds = array_values(array_diff($ids, $extraIds));
+
+        return $otherIds === [] ? $rows : array_merge(self::toList($this->languageGateway->loadLanguageListData($otherIds)), $rows);
+    }
+
+    /**
+     * @param string[] $languageCodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function loadRowsByLanguageCodes(array $languageCodes): array
+    {
+        $rows = self::toList($this->languageGateway->loadLanguageListDataByLanguageCode($languageCodes));
+        $missingCodes = array_diff($languageCodes, array_column($rows, 'locale'));
+        foreach ($missingCodes === [] ? [] : $this->loadExtraRows() as $row) {
+            if (in_array($row['locale'], $missingCodes, true)) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function loadExtraRows(): array
+    {
+        return $this->extraLanguages === null ? [] : $this->extraLanguages->loadLanguages();
     }
 
     /**
@@ -156,10 +238,29 @@ class Handler implements BaseLanguageHandler
      */
     public function delete($id)
     {
-        if (!$this->languageGateway->canDeleteLanguage($id)) {
+        $extraLanguages = LanguageSet::isExtraId((int)$id) ? $this->extraLanguages : null;
+        $canDelete = $extraLanguages !== null
+            ? !$extraLanguages->isLanguageUsed((int)$id)
+            : $this->languageGateway->canDeleteLanguage($id);
+        if (!$canDelete) {
             throw new LogicException("Deleting language logic error, some content still references that language and therefore it can't be deleted");
+        }
+        if ($extraLanguages !== null) {
+            $extraLanguages->deleteLanguage((int)$id);
+
+            return;
         }
 
         $this->languageGateway->deleteLanguage($id);
+    }
+
+    /**
+     * @param iterable<array<string, mixed>> $rows
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function toList(iterable $rows): array
+    {
+        return is_array($rows) ? array_values($rows) : iterator_to_array($rows, false);
     }
 }

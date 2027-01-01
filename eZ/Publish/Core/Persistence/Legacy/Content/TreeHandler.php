@@ -7,6 +7,7 @@
 namespace eZ\Publish\Core\Persistence\Legacy\Content;
 
 use eZ\Publish\API\Repository\Exceptions\NotFoundException;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
 use eZ\Publish\Core\Persistence\Legacy\Content\Location\Gateway as LocationGateway;
 use eZ\Publish\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
 use eZ\Publish\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
@@ -54,19 +55,27 @@ class TreeHandler
     protected $fieldHandler;
 
     /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Location\Gateway $locationGateway
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Location\Mapper $locationMapper
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Gateway $contentGateway
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Mapper $contentMapper
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\FieldHandler $fieldHandler
+     * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null $extraLanguages
      */
     public function __construct(
         LocationGateway $locationGateway,
         LocationMapper $locationMapper,
         ContentGateway $contentGateway,
         ContentMapper $contentMapper,
-        FieldHandler $fieldHandler
+        FieldHandler $fieldHandler,
+        ?ExtraLanguages $extraLanguages = null
     ) {
+        $this->extraLanguages = $extraLanguages;
         $this->locationGateway = $locationGateway;
         $this->locationMapper = $locationMapper;
         $this->contentGateway = $contentGateway;
@@ -109,6 +118,9 @@ class TreeHandler
         $this->contentGateway->deleteRelations($contentId);
         $this->contentGateway->deleteVersions($contentId);
         $this->contentGateway->deleteNames($contentId);
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->deleteContentTranslations((int)$contentId);
+        }
         $this->contentGateway->deleteContent($contentId);
     }
 

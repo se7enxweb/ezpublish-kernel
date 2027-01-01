@@ -8,24 +8,20 @@ declare(strict_types=1);
 
 namespace eZ\Publish\Core\Persistence\Legacy\SharedDatabase;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Exception\DriverException;
-use Doctrine\DBAL\Exception\TableNotFoundException;
-use Doctrine\DBAL\Platforms\MySqlPlatform;
-use Doctrine\DBAL\Platforms\PostgreSqlPlatform;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 
 /**
- * Refuses to save on a database in which Exponential keeps more than 62 languages.
+ * Knows whether Exponential keeps more than 62 languages in the database, and refuses to save where that is not safe.
  *
- * This version does not know the tables of the languages from the 63rd on. It would leave them out of every new
- * version of a content item, without an error. Reading is safe.
+ * Code that does not know the tables of the languages from the 63rd on would leave them out of every new version of a
+ * content item, without an error. This platform knows them, so it only refuses while the answer cannot be read.
  *
- * A platform that knows these tables says so in the entry PLATFORM_NAME, and Exponential then allows more than 62
- * languages next to it. This version only refuses to save, so it must never write that entry.
+ * It says so in the entry PLATFORM_NAME, and Exponential then allows more than 62 languages next to it.
+ *
+ * @see ExtraLanguagesSupport
  *
  * @internal
  */
@@ -37,7 +33,7 @@ class ExtraLanguagesGuard
     /** Being switched on: refused too, so that no "allowed" of this moment stays in a cache afterwards. */
     public const STATE_PENDING = 'pending';
 
-    /** Only for a version that knows the tables of the languages from the 63rd on. Never written here. */
+    /** Only for a version that knows the tables of the languages from the 63rd on, see ExtraLanguagesSupport */
     public const PLATFORM_NAME = 'exp-extra-languages-platform';
 
     public const MESSAGE = 'Nothing was saved. This website uses more than 62 languages, and this version of ' .
@@ -52,20 +48,15 @@ class ExtraLanguagesGuard
         'It says whether this website uses more than 62 languages, and going on without knowing it could lose ' .
         'translations, so nothing was saved. Give the database user the right to read this table.';
 
-    private const TABLES = ['ezsite_data'];
-
-    /** The state of PostgreSQL for a missing right */
-    private const SQL_STATE_NO_RIGHT = '42501';
-
-    /** The errors of MySQL and MariaDB for a table and a column */
-    private const ERRORS_NO_RIGHT = [1142, 1143];
+    /** Repositories with databases of their own may share one cache. */
+    private const CACHE_KEY = 'exp-extra-languages-';
 
     /** Seconds for which the answer is kept in the cache, and in a process that runs long. */
     private const CACHE_LIFETIME = 300;
     private const MEMORY_LIFETIME = 60;
 
-    /** @var Connection */
-    private $connection;
+    /** @var SiteData */
+    private $siteData;
 
     /** @var CacheItemPoolInterface|null */
     private $cache;
@@ -74,22 +65,33 @@ class ExtraLanguagesGuard
     private $logger;
 
     /** @var bool */
+    private $isSavingSupported;
+
+    /** @var bool */
     private $isFailureLogged = false;
 
     /** @var bool */
     private $isEnabled = false;
 
+    /** @var RuntimeException|null why the last answer could not be read */
+    private $failure;
+
     /** @var int */
     private $validUntil = 0;
 
+    /**
+     * @param bool $isSavingSupported true in the service of this platform; without it, saving in such languages is refused
+     */
     public function __construct(
-        Connection $connection,
+        SiteData $siteData,
         ?CacheItemPoolInterface $cache = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
+        bool $isSavingSupported = false
     ) {
-        $this->connection = $connection;
+        $this->siteData = $siteData;
         $this->cache = $cache;
         $this->logger = $logger;
+        $this->isSavingSupported = $isSavingSupported;
     }
 
     /**
@@ -97,27 +99,63 @@ class ExtraLanguagesGuard
      */
     public function refuseSaving(): void
     {
-        if ($this->validUntil <= time()) {
-            $this->isEnabled = $this->find();
-            $this->validUntil = time() + self::MEMORY_LIFETIME;
+        if ($this->failure !== null) {
+            // Asked again, although reading may go by the last answer for a while
+            $this->validUntil = 0;
         }
 
-        if ($this->isEnabled) {
+        $hasExtraLanguages = $this->hasExtraLanguages();
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
+        if (!$this->isSavingSupported && $hasExtraLanguages) {
             throw new RuntimeException(self::MESSAGE);
+        }
+        if ($hasExtraLanguages) {
+            $obstacle = $this->getObstacle();
+            if ($obstacle !== null) {
+                throw new RuntimeException('Nothing was saved. This website uses more than 62 languages. ' . $obstacle);
+            }
         }
     }
 
     /**
-     * A database without the table for the state has no such languages.
+     * The note in the database can be older than the packages. Looks at classes only, and only on such a website.
+     */
+    protected function getObstacle(): ?string
+    {
+        return ExtraLanguagesSupport::getObstacle();
+    }
+
+    /**
+     * Whether the database has, or is just getting, more than 62 languages. Reading and saving go by the same answer.
      *
-     * @throws RuntimeException if the state cannot be read. The next one to save asks again.
+     * @throws RuntimeException if that cannot be read, and the website can save in such languages. What is read without
+     *         them would stay in the cache, and the next one to save it would remove them.
+     */
+    public function hasExtraLanguages(): bool
+    {
+        if ($this->validUntil <= time()) {
+            $this->isEnabled = $this->find();
+            if ($this->failure !== null && $this->isSavingSupported) {
+                throw $this->failure;
+            }
+            $this->validUntil = time() + self::MEMORY_LIFETIME;
+        }
+
+        return $this->isEnabled;
+    }
+
+    /**
+     * A database without the table for the state has no such languages: it never had them, or is just being installed.
      */
     private function find(): bool
     {
+        $this->failure = null;
         $item = null;
         try {
             if ($this->cache !== null) {
-                $item = $this->cache->getItem($this->getCacheKey());
+                $item = $this->cache->getItem(self::CACHE_KEY . $this->siteData->getDatabaseId());
                 if ($item->isHit()) {
                     return $item->get() === self::STATE_ENABLED;
                 }
@@ -127,22 +165,27 @@ class ExtraLanguagesGuard
         }
 
         try {
-            $isEnabled = $this->read();
+            $isEnabled = in_array(
+                $this->siteData->getValue(self::STATE_NAME),
+                [self::STATE_ENABLED, self::STATE_PENDING],
+                true
+            );
         } catch (Throwable $e) {
+            $this->failure = new RuntimeException(
+                $e instanceof MissingRightException ? self::MISSING_RIGHT_MESSAGE : self::UNREADABLE_MESSAGE,
+                0,
+                $e
+            );
             if ($this->logger !== null && !$this->isFailureLogged) {
                 $this->isFailureLogged = true;
                 $this->logger->warning(
-                    'It could not be read whether this website uses more than 62 languages: {message}. Until it can be ' .
-                    'read, nothing is saved.',
+                    'It could not be read whether this website uses more than 62 languages: {message}. Until ' .
+                    'it can be read, nothing is saved, and languages from the 63rd on are not shown.',
                     ['message' => $e->getMessage(), 'exception' => $e]
                 );
             }
 
-            throw new RuntimeException(
-                $this->isMissingRight($e) ? self::MISSING_RIGHT_MESSAGE : self::UNREADABLE_MESSAGE,
-                0,
-                $e
-            );
+            return false;
         }
 
         try {
@@ -156,101 +199,5 @@ class ExtraLanguagesGuard
         }
 
         return $isEnabled;
-    }
-
-    private function read(): bool
-    {
-        $missingRight = null;
-        foreach (self::TABLES as $table) {
-            if (!$this->canExist($table)) {
-                continue;
-            }
-
-            try {
-                $state = $this->connection->fetchOne(
-                    'SELECT value FROM ' . $table . ' WHERE name = ?',
-                    [self::STATE_NAME]
-                );
-            } catch (TableNotFoundException $e) {
-                continue;
-            } catch (DriverException $e) {
-                // On PostgreSQL the table is there for certain, and the transaction can read no other one
-                if (!$this->isMissingRight($e) || $this->connection->getDatabasePlatform() instanceof PostgreSqlPlatform) {
-                    throw $e;
-                }
-                // MySQL says the same of a table that does not exist when the user has rights on single tables only
-                $missingRight = $e;
-                continue;
-            }
-
-            return in_array($state, [self::STATE_ENABLED, self::STATE_PENDING], true);
-        }
-
-        if ($missingRight !== null) {
-            throw $missingRight;
-        }
-
-        return false;
-    }
-
-    /**
-     * MySQL and PostgreSQL leave a table out of their lists that the user is not allowed to read.
-     */
-    private function canExist(string $table): bool
-    {
-        $platform = $this->connection->getDatabasePlatform();
-        if ($platform instanceof MySqlPlatform) {
-            // The query itself tells: when it fails, it does no harm there
-            return true;
-        }
-        if ($platform instanceof PostgreSqlPlatform) {
-            // A failed query would end the transaction. This function finds the table without a right to it.
-            return $this->connection->fetchOne('SELECT to_regclass(?)', [$table]) !== null;
-        }
-
-        return $this->connection->getSchemaManager()->tablesExist([$table]);
-    }
-
-    private function isMissingRight(Throwable $e): bool
-    {
-        return $e instanceof DriverException && (
-            $e->getSQLState() === self::SQL_STATE_NO_RIGHT
-            || in_array((int)$e->getErrorCode(), self::ERRORS_NO_RIGHT, true)
-        );
-    }
-
-    /**
-     * Repositories with databases of their own may share one cache.
-     */
-    private function getCacheKey(): string
-    {
-        $params = $this->connection->getParams();
-        // With read replicas the address of the database is one level deeper
-        $params = ($params['primary'] ?? $params['master'] ?? []) + $params;
-        $database = [$this->getAddress((string)($params['url'] ?? ''))];
-        foreach (['host', 'port', 'unix_socket', 'dbname', 'path'] as $name) {
-            $database[] = (string)($params[$name] ?? '');
-        }
-
-        return 'exp-extra-languages-' . md5(implode('|', $database));
-    }
-
-    /**
-     * Scheme, host, port and path of a URL. The user, the password and the options are left out.
-     */
-    private function getAddress(string $url): string
-    {
-        // parse_url() refuses a URL without a host, such as sqlite:///path
-        $parts = parse_url((string)preg_replace('#^([a-z][a-z0-9+.-]*):///#i', '$1://localhost/', $url));
-        if ($parts === false) {
-            return '';
-        }
-
-        $address = [];
-        foreach (['scheme', 'host', 'port', 'path'] as $name) {
-            $address[] = (string)($parts[$name] ?? '');
-        }
-
-        return implode('|', $address);
     }
 }

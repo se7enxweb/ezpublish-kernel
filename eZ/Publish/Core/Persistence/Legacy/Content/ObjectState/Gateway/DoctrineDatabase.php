@@ -729,6 +729,15 @@ class DoctrineDatabase extends Gateway
     protected function insertObjectStateTranslations(ObjectState $objectState)
     {
         foreach ($objectState->languageCodes as $languageCode) {
+            $languageId = $this->maskGenerator->generateLanguageIndicator(
+                $languageCode,
+                $languageCode === $objectState->defaultLanguage
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $query = $this->dbHandler->createInsertQuery();
             $query->insertInto(
                 $this->dbHandler->quoteTable('ezcobj_state_language')
@@ -743,14 +752,7 @@ class DoctrineDatabase extends Gateway
                 $query->bindValue($objectState->name[$languageCode])
             )->set(
                 $this->dbHandler->quoteColumn('language_id'),
-                $query->bindValue(
-                    $this->maskGenerator->generateLanguageIndicator(
-                        $languageCode,
-                        $languageCode === $objectState->defaultLanguage
-                    ),
-                    null,
-                    \PDO::PARAM_INT
-                )
+                $query->bindValue($languageId, null, \PDO::PARAM_INT)
             );
 
             $query->prepare()->execute();
@@ -789,6 +791,11 @@ class DoctrineDatabase extends Gateway
                 $languageCode,
                 $languageCode === $objectStateGroup->defaultLanguage
             );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
 
             $query = $this->dbHandler->createInsertQuery();
             $query->insertInto(

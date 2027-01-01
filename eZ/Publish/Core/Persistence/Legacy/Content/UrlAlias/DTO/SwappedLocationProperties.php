@@ -41,4 +41,11 @@ class SwappedLocationProperties
      * @var array
      */
     public $entries;
+
+    /**
+     * Its addresses in languages without a bit in the masks, which have an id of the language instead.
+     *
+     * @var array<int, array<string, int|string>>
+     */
+    public $extraLanguageEntries = [];
 }
