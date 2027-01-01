@@ -188,6 +188,43 @@ class MaskGenerator
     }
 
     /**
+     * Returns the code of the language with the given id, or null if there is none.
+     */
+    public function getLanguageCode(int $languageId): ?string
+    {
+        return $this->extractLanguageCodesFromMask($languageId)[0] ?? null;
+    }
+
+    /**
+     * Names the main language as the always available one, as Exponential does in the texts of its classes.
+     *
+     * Exponential shows this text when a siteaccess has none of the languages. An entry that is there stays.
+     *
+     * @param array<string, string>|null $texts Language code => text
+     *
+     * @return array<string, string>|null
+     */
+    public function addAlwaysAvailableLanguage(
+        ?array $texts,
+        ?string $mainLanguageCode
+    ): ?array {
+        if ($texts === null || $mainLanguageCode === null || array_key_exists('always-available', $texts)) {
+            return $texts;
+        }
+
+        // Exponential writes it behind the main language, with which it creates a class
+        $result = [];
+        foreach ($texts as $languageCode => $text) {
+            $result[$languageCode] = $text;
+            if ($languageCode === $mainLanguageCode) {
+                $result['always-available'] = $mainLanguageCode;
+            }
+        }
+
+        return $result + ['always-available' => $mainLanguageCode];
+    }
+
+    /**
      * Checks if given $languageMask consists of multiple languages.
      *
      * @param int $languageMask
