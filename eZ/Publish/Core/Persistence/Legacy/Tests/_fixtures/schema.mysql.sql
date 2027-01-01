@@ -676,3 +676,70 @@ ADD CONSTRAINT `ezcontentclass_attribute_ml_lang_fk`
   REFERENCES `ezcontent_language` (`id`)
   ON DELETE CASCADE
   ON UPDATE CASCADE;
+
+DROP TABLE IF EXISTS `exp_language`;
+CREATE TABLE `exp_language` (
+  `id` bigint(20) NOT NULL DEFAULT 0,
+  `disabled` int(11) NOT NULL DEFAULT 0,
+  `locale` varchar(20) NOT NULL DEFAULT '',
+  `name` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `exp_language_locale` (`locale`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `exp_content_translation`;
+CREATE TABLE `exp_content_translation` (
+  `contentobject_id` int(11) NOT NULL DEFAULT 0,
+  `version` int(11) NOT NULL DEFAULT 0,
+  `language_id` bigint(20) NOT NULL DEFAULT 0,
+  `is_edited` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`contentobject_id`,`version`,`language_id`),
+  KEY `exp_content_translation_lang` (`language_id`,`contentobject_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `exp_class_translation`;
+CREATE TABLE `exp_class_translation` (
+  `contentclass_id` int(11) NOT NULL DEFAULT 0,
+  `contentclass_version` int(11) NOT NULL DEFAULT 0,
+  `language_id` bigint(20) NOT NULL DEFAULT 0,
+  `name` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`contentclass_id`,`contentclass_version`,`language_id`),
+  KEY `exp_class_translation_lang` (`language_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `exp_state_translation`;
+CREATE TABLE `exp_state_translation` (
+  `owner_type` int(11) NOT NULL DEFAULT 0,
+  `owner_id` int(11) NOT NULL DEFAULT 0,
+  `language_id` bigint(20) NOT NULL DEFAULT 0,
+  `description` longtext DEFAULT NULL,
+  `name` varchar(45) NOT NULL DEFAULT '',
+  PRIMARY KEY (`owner_type`,`owner_id`,`language_id`),
+  KEY `exp_state_translation_lang` (`language_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `exp_urlalias`;
+CREATE TABLE `exp_urlalias` (
+  `parent` int(11) NOT NULL DEFAULT 0,
+  `text_md5` varchar(32) NOT NULL DEFAULT '',
+  `language_id` bigint(20) NOT NULL DEFAULT 0,
+  `action` varchar(255) NOT NULL DEFAULT '',
+  `action_type` varchar(32) NOT NULL DEFAULT '',
+  `alias_redirects` int(11) NOT NULL DEFAULT 1,
+  `id` int(11) NOT NULL DEFAULT 0,
+  `is_alias` int(11) NOT NULL DEFAULT 0,
+  `is_original` int(11) NOT NULL DEFAULT 0,
+  `link` int(11) NOT NULL DEFAULT 0,
+  `text` longtext NOT NULL,
+  PRIMARY KEY (`parent`,`text_md5`,`language_id`),
+  KEY `exp_urlalias_action` (`action`,`is_original`),
+  KEY `exp_urlalias_id` (`id`),
+  KEY `exp_urlalias_lang` (`language_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `ezsite_data`;
+CREATE TABLE `ezsite_data` (
+  `name` varchar(60) NOT NULL DEFAULT '',
+  `value` longtext NOT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -105,6 +105,36 @@ jobs:
                   php .github/scripts/phpunit-skipped.php integration.log || true
                   php .github/scripts/phpunit-result.php integration.xml
 
+            # A plain checkout of Exponential and the one package its kernel starts with. Exponential needs PHP 8. This comes
+            # last, because these tests drop every table of the database.
+            - name: Get Exponential 6
+              if: ${{ !cancelled() && matrix.php != '7.4' }}
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              with:
+                  persist-credentials: false
+                  repository: se7enxweb/exponential
+                  ref: main
+                  path: exponential
+
+            - name: Get the package the kernel of Exponential 6 starts with
+              if: ${{ !cancelled() && matrix.php != '7.4' }}
+              run: |
+                  mkdir packages
+                  cd packages
+                  echo '{}' > composer.json
+                  composer require --no-progress "se7enxweb/expcomponents-base:^1.9.6"
+                  mv vendor ../exponential/vendor
+
+            - name: Share the database with Exponential 6
+              if: ${{ !cancelled() && matrix.php != '7.4' }}
+              env:
+                  EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+              shell: bash
+              run: |
+                  vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never | tee shared.log
+                  # PHPUnit writes this line only when no test was skipped
+                  grep -qE '^OK \([0-9]+ tests' shared.log
+
     # The same integration suite on the databases of this line, PostgreSQL in its oldest and newest version.
     databases:
         name: Integration ${{ matrix.database.name }} (PHP ${{ matrix.php }})
@@ -171,3 +201,35 @@ jobs:
             - name: Check the database after the tests
               if: ${{ !cancelled() }}
               run: php .github/scripts/database-check.php "${{ matrix.database.product }}" "${{ matrix.database.version }}" used
+
+            # A plain checkout of Exponential and the one package its kernel starts with. Exponential needs PHP 8. This comes
+            # last, because these tests drop every table of the database.
+            # Not on PostgreSQL 9.5: a table of Exponential has a generated column, which needs PostgreSQL 12.
+            - name: Get Exponential 6
+              if: ${{ !cancelled() && matrix.php != '7.4' && matrix.database.version != '9.5' }}
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              with:
+                  persist-credentials: false
+                  repository: se7enxweb/exponential
+                  ref: main
+                  path: exponential
+
+            - name: Get the package the kernel of Exponential 6 starts with
+              if: ${{ !cancelled() && matrix.php != '7.4' && matrix.database.version != '9.5' }}
+              run: |
+                  mkdir packages
+                  cd packages
+                  echo '{}' > composer.json
+                  composer require --no-progress "se7enxweb/expcomponents-base:^1.9.6"
+                  mv vendor ../exponential/vendor
+
+            - name: Share the database with Exponential 6
+              if: ${{ !cancelled() && matrix.php != '7.4' && matrix.database.version != '9.5' }}
+              env:
+                  EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+                  DATABASE_URL: ${{ env.DATABASE }}
+              shell: bash
+              run: |
+                  vendor/bin/phpunit -c phpunit-integration-shared-database.xml --colors=never | tee shared.log
+                  # PHPUnit writes this line only when no test was skipped
+                  grep -qE '^OK \([0-9]+ tests' shared.log

@@ -18,6 +18,7 @@ use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
 use eZ\Publish\Core\Persistence\Database\UpdateQuery;
 use eZ\Publish\Core\Persistence\Database\InsertQuery;
 use eZ\Publish\Core\Persistence\Database\SelectQuery;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use eZ\Publish\Core\Persistence\Legacy\Content\StorageFieldValue;
 use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use eZ\Publish\SPI\Persistence\Content;
@@ -450,7 +451,9 @@ class DoctrineDatabase extends Gateway
                             null,
                             \PDO::PARAM_INT
                         )
-                    )
+                    ),
+                    // 0 stands for a language without a bit, and stays
+                    $qName->expr->neq($this->dbHandler->quoteColumn('language_id'), 0)
                 )
             );
         $qName->prepare()->execute();
@@ -474,11 +477,13 @@ class DoctrineDatabase extends Gateway
                             null,
                             \PDO::PARAM_INT
                         )
-                    )
+                    ),
+                    // 0 stands for a language without a bit, and stays
+                    $qAttr->expr->neq($this->dbHandler->quoteColumn('language_id'), 0)
                 )
             );
 
-        // If there is only a single language, update all fields and return
+        // If there is only a single language with a bit, update all its fields and return
         if (!$this->languageMaskGenerator->isLanguageMaskComposite($contentInfoRow['language_mask'])) {
             $qAttr->set(
                 $this->dbHandler->quoteColumn('language_id'),
@@ -1786,7 +1791,7 @@ HEREDOC;
             $this->dbHandler->quoteColumn('name'),
             $q->bindValue($name)
         );
-        $q->bindValue($language->id, ':languageId', \PDO::PARAM_INT);
+        $q->bindValue(LanguageSet::isExtraId($language->id) ? 0 : $language->id, ':languageId', \PDO::PARAM_INT);
         $q->bindValue($contentId, ':contentId', \PDO::PARAM_INT);
         $q->prepare()->execute();
     }
@@ -2285,6 +2290,13 @@ HEREDOC;
     public function deleteTranslationFromContent($contentId, $languageCode)
     {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2344,6 +2356,13 @@ HEREDOC;
     public function deleteTranslationFromVersion($contentId, $versionNo, $languageCode)
     {
         $language = $this->languageHandler->loadByLanguageCode($languageCode);
+        if (LanguageSet::isExtraId($language->id)) {
+            // It has no bit in the masks
+            $this->replaceInitialLanguage($contentId, $language->id, $versionNo);
+            $this->deleteTranslationFromContentNames($contentId, $languageCode, $versionNo);
+
+            return;
+        }
 
         $this->connection->beginTransaction();
         try {
@@ -2355,6 +2374,24 @@ HEREDOC;
             $this->connection->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Gives versions that were made for a language the main language instead. Imports of Exponential write the id of a
+     * language without a bit there.
+     */
+    private function replaceInitialLanguage(
+        int $contentId,
+        int $languageId,
+        ?int $versionNo = null
+    ): void {
+        $this->connection->update(
+            'ezcontentobject_version',
+            ['initial_language_id' => (int)$this->loadContentInfo($contentId)['initial_language_id']],
+            ['contentobject_id' => $contentId, 'initial_language_id' => $languageId]
+                + ($versionNo === null ? [] : ['version' => $versionNo]),
+            array_fill_keys(['initial_language_id', 'contentobject_id', 'version'], ParameterType::INTEGER)
+        );
     }
 
     /**

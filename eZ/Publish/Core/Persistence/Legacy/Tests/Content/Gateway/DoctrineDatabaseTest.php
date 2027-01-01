@@ -12,6 +12,8 @@ use eZ\Publish\Core\Persistence\Legacy\Content\StorageFieldValue;
 use eZ\Publish\SPI\Persistence\Content;
 use eZ\Publish\SPI\Persistence\Content\ContentInfo;
 use eZ\Publish\SPI\Persistence\Content\CreateStruct;
+use eZ\Publish\SPI\Persistence\Content\Language;
+use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
 use eZ\Publish\SPI\Persistence\Content\UpdateStruct;
 use eZ\Publish\SPI\Persistence\Content\MetadataUpdateStruct;
 use eZ\Publish\SPI\Persistence\Content\Field;
@@ -949,6 +951,83 @@ class DoctrineDatabaseTest extends LanguageAwareTestCase
             ],
             $gateway->getFieldIdsByType(225, 2)
         );
+    }
+
+    /**
+     * Its id is not a bit: rows in such a language have 0, and the bits of other languages stay.
+     */
+    public function testALanguageWithoutABitChangesNoMask(): void
+    {
+        $this->insertDatabaseFixture(__DIR__ . '/../_fixtures/contentobjects.php');
+        $this->languageHandler = $this->createLanguageHandlerWithExtraLanguage($this->getLanguageHandler());
+        $gateway = $this->getDatabaseGateway();
+        $masks = $this->loadMasks(226);
+        $this->getDatabaseConnection()->executeStatement(
+            'UPDATE ezcontentobject_version SET initial_language_id = 1000000001 WHERE contentobject_id = 226 AND version = 1'
+        );
+
+        $gateway->setName(226, 2, 'Name', 'gsw-CH');
+        $gateway->setName(226, 2, 'Another name', 'gsw-CH');
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+        $gateway->updateAlwaysAvailableFlag(226, true);
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+        $gateway->updateAlwaysAvailableFlag(226, false);
+        self::assertSame([['Another name', 0]], $this->loadNames(226, 'gsw-CH'));
+
+        $gateway->deleteTranslationFromVersion(226, 2, 'gsw-CH');
+        self::assertSame([], $this->loadNames(226, 'gsw-CH'));
+        $gateway->setName(226, 1, 'Name', 'gsw-CH');
+        $gateway->deleteTranslationFromContent(226, 'gsw-CH');
+        self::assertSame([], $this->loadNames(226, 'gsw-CH'));
+        self::assertSame($masks, $this->loadMasks(226));
+    }
+
+    private function createLanguageHandlerWithExtraLanguage(LanguageHandler $others): LanguageHandler
+    {
+        $languageHandler = $this->createMock(LanguageHandler::class);
+        $languageHandler->method('loadByLanguageCode')->willReturnCallback(
+            static function (string $code) use ($others): Language {
+                return $code === 'gsw-CH'
+                    ? new Language(['id' => 1000000001, 'languageCode' => $code])
+                    : $others->loadByLanguageCode($code);
+            }
+        );
+
+        return $languageHandler;
+    }
+
+    /**
+     * @return list<array{int, int}> mask without "always available" and initial language of each version
+     */
+    private function loadMasks(int $contentId): array
+    {
+        return array_values(array_map(
+            static function (array $row): array {
+                return [(int)$row[0] & ~1, (int)$row[1]];
+            },
+            $this->getDatabaseConnection()->fetchAllNumeric(
+                'SELECT language_mask, initial_language_id FROM ezcontentobject_version WHERE contentobject_id = ? ORDER BY version',
+                [$contentId]
+            )
+        ));
+    }
+
+    /**
+     * @return list<array{string, int}> name and language id
+     */
+    private function loadNames(
+        int $contentId,
+        string $languageCode
+    ): array {
+        return array_values(array_map(
+            static function (array $row): array {
+                return [(string)$row[0], (int)$row[1]];
+            },
+            $this->getDatabaseConnection()->fetchAllNumeric(
+                'SELECT name, language_id FROM ezcontentobject_name WHERE contentobject_id = ? AND content_translation = ?',
+                [$contentId, $languageCode]
+            )
+        ));
     }
 
     /**

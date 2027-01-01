@@ -76,6 +76,8 @@
         </testsuite>
         <testsuite name="Ibexa\Tests\Integration\">
             <directory>tests/integration</directory>
+            <!-- Needs a checkout of Exponential; see phpunit-integration-shared-database.xml -->
+            <exclude>tests/integration/SharedDatabase</exclude>
         </testsuite>
     </testsuites>
     <filter>

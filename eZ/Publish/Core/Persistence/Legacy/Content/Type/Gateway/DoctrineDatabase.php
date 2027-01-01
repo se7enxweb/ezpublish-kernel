@@ -297,25 +297,21 @@ class DoctrineDatabase extends Gateway
         }
 
         foreach ($tmpLanguages as $language => $name) {
+            $languageId = $this->languageMaskGenerator->generateLanguageIndicator(
+                $language,
+                $this->languageMaskGenerator->isLanguageAlwaysAvailable($language, $languages)
+            );
+            if ($languageId === 0) {
+                // A language without a bit, saved by the handler
+                continue;
+            }
+
             $query = $this->dbHandler->createInsertQuery();
             $query
                 ->insertInto($this->dbHandler->quoteTable('ezcontentclass_name'))
                 ->set('contentclass_id', $query->bindValue($typeId, null, \PDO::PARAM_INT))
                 ->set('contentclass_version', $query->bindValue($typeStatus, null, \PDO::PARAM_INT))
-                ->set(
-                    'language_id',
-                    $query->bindValue(
-                        $this->languageMaskGenerator->generateLanguageIndicator(
-                            $language,
-                            $this->languageMaskGenerator->isLanguageAlwaysAvailable(
-                                $language,
-                                $languages
-                            )
-                        ),
-                        null,
-                        \PDO::PARAM_INT
-                    )
-                )
+                ->set('language_id', $query->bindValue($languageId, null, \PDO::PARAM_INT))
                 ->set('language_locale', $query->bindValue($language))
                 ->set('name', $query->bindValue($name));
             $query->prepare()->execute();
@@ -619,6 +615,11 @@ class DoctrineDatabase extends Gateway
         ));
 
         foreach ($storageFieldDef->multilingualData as $multilingualData) {
+            if ($multilingualData->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $this->insertFieldDefinitionMultilingualData($fieldDefinitionId, $multilingualData, $status);
         }
 
@@ -880,7 +881,12 @@ class DoctrineDatabase extends Gateway
 
         $q->prepare()->execute();
 
-        foreach ($storageFieldDef->multilingualData as $languageCode => $data) {
+        foreach ($storageFieldDef->multilingualData as $data) {
+            if ($data->languageId === 0) {
+                // A language without a bit: its name and description are in the lists of the field definition
+                continue;
+            }
+
             $dataExist = $this->fieldDefinitionMultilingualDataExist(
                 $fieldDefinition,
                 $data->languageId,

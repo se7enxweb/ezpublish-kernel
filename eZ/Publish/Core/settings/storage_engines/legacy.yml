@@ -55,12 +55,23 @@ services:
             - "@ezpublish.api.storage_engine.legacy.connection"
         lazy: true
 
+    ezpublish.persistence.legacy.site_data:
+        class: eZ\Publish\Core\Persistence\Legacy\SharedDatabase\SiteData\DoctrineDatabase
+        arguments:
+            - '@ezpublish.api.storage_engine.legacy.connection'
+
     ezpublish.persistence.legacy.extra_languages_guard:
         class: eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard
         arguments:
-            - '@ezpublish.api.storage_engine.legacy.connection'
+            - '@ezpublish.persistence.legacy.site_data'
             - '@?ezpublish.cache_pool'
             - '@?logger'
+            - true
+
+    ezpublish.persistence.legacy.extra_languages_support:
+        class: eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport
+        arguments:
+            - '@ezpublish.persistence.legacy.site_data'
 
     ezpublish.api.storage_engine.legacy.connection:
         class: "%ezpublish.persistence.connection.class%"

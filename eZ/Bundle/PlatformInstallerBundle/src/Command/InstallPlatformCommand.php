@@ -8,6 +8,9 @@ namespace EzSystems\PlatformInstallerBundle\Command;
 
 use Doctrine\DBAL\Connection;
 use eZ\Bundle\EzPublishCoreBundle\ApiLoader\RepositoryConfigurationProvider;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -20,6 +23,8 @@ use Symfony\Component\Process\PhpExecutableFinder;
 
 class InstallPlatformCommand extends Command
 {
+    private const SITE_DATA_TABLE = 'ezsite_data';
+
     /** @var \Doctrine\DBAL\Connection */
     private $db;
 
@@ -43,13 +48,20 @@ class InstallPlatformCommand extends Command
     const EXIT_UNKNOWN_INSTALL_TYPE = 6;
     const EXIT_MISSING_PERMISSIONS = 7;
 
+    /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport|null
+     */
+    private $extraLanguagesSupport;
+
     public function __construct(
         Connection $db,
         array $installers,
         CacheItemPoolInterface $cachePool,
         $environment,
-        RepositoryConfigurationProvider $repositoryConfigurationProvider
+        RepositoryConfigurationProvider $repositoryConfigurationProvider,
+        ?ExtraLanguagesSupport $extraLanguagesSupport = null
     ) {
+        $this->extraLanguagesSupport = $extraLanguagesSupport;
         $this->db = $db;
         $this->installers = $installers;
         $this->cachePool = $cachePool;
@@ -97,6 +109,16 @@ class InstallPlatformCommand extends Command
         $installer->importSchema();
         $installer->importData();
         $installer->importBinaries();
+        // An installer of a project can have a schema of its own, without these tables
+        if (
+            $this->extraLanguagesSupport !== null
+            && ExponentialDatabase::hasTables($this->db, array_merge([self::SITE_DATA_TABLE], Gateway::TABLES))
+        ) {
+            $obstacle = $this->extraLanguagesSupport->register();
+            if ($obstacle !== null) {
+                $output->writeln('<comment>' . $obstacle . '</comment>');
+            }
+        }
         $this->cacheClear($output);
 
         if (!$input->getOption('skip-indexing')) {

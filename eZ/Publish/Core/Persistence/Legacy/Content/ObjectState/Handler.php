@@ -6,6 +6,10 @@
  */
 namespace eZ\Publish\Core\Persistence\Legacy\Content\ObjectState;
 
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway as ExtraLanguageGateway;
+use eZ\Publish\SPI\Persistence\Content\ObjectState;
+use eZ\Publish\SPI\Persistence\Content\ObjectState\Group;
 use eZ\Publish\SPI\Persistence\Content\ObjectState\Handler as BaseObjectStateHandler;
 use eZ\Publish\SPI\Persistence\Content\ObjectState\InputStruct;
 use eZ\Publish\Core\Base\Exceptions\NotFoundException;
@@ -29,14 +33,21 @@ class Handler implements BaseObjectStateHandler
      */
     protected $objectStateMapper;
 
+    /** @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages|null */
+    private $extraLanguages;
+
     /**
      * Creates a new ObjectState Handler.
      *
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\ObjectState\Gateway $objectStateGateway
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\ObjectState\Mapper $objectStateMapper
      */
-    public function __construct(Gateway $objectStateGateway, Mapper $objectStateMapper)
-    {
+    public function __construct(
+        Gateway $objectStateGateway,
+        Mapper $objectStateMapper,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->objectStateGateway = $objectStateGateway;
         $this->objectStateMapper = $objectStateMapper;
     }
@@ -51,7 +62,9 @@ class Handler implements BaseObjectStateHandler
     public function createGroup(InputStruct $input)
     {
         $objectStateGroup = $this->objectStateMapper->createObjectStateGroupFromInputStruct($input);
+        $this->requireMainLanguage($objectStateGroup);
         $this->objectStateGateway->insertObjectStateGroup($objectStateGroup);
+        $this->saveExtraLanguages($objectStateGroup);
 
         return $objectStateGroup;
     }
@@ -138,7 +151,9 @@ class Handler implements BaseObjectStateHandler
         $objectStateGroup = $this->objectStateMapper->createObjectStateGroupFromInputStruct($input);
         $objectStateGroup->id = (int)$groupId;
 
+        $this->requireMainLanguage($objectStateGroup);
         $this->objectStateGateway->updateObjectStateGroup($objectStateGroup);
+        $this->saveExtraLanguages($objectStateGroup);
 
         return $this->loadGroup($objectStateGroup->id);
     }
@@ -154,9 +169,15 @@ class Handler implements BaseObjectStateHandler
         foreach ($objectStates as $objectState) {
             $this->objectStateGateway->deleteObjectStateLinks($objectState->id);
             $this->objectStateGateway->deleteObjectState($objectState->id);
+            if ($this->extraLanguages !== null) {
+                $this->extraLanguages->deleteObjectStateTranslations(ExtraLanguageGateway::OBJECT_STATE, $objectState->id);
+            }
         }
 
         $this->objectStateGateway->deleteObjectStateGroup($groupId);
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->deleteObjectStateTranslations(ExtraLanguageGateway::OBJECT_STATE_GROUP, (int)$groupId);
+        }
     }
 
     /**
@@ -173,7 +194,9 @@ class Handler implements BaseObjectStateHandler
     public function create($groupId, InputStruct $input)
     {
         $objectState = $this->objectStateMapper->createObjectStateFromInputStruct($input);
+        $this->requireMainLanguage($objectState);
         $this->objectStateGateway->insertObjectState($objectState, $groupId);
+        $this->saveExtraLanguages($objectState);
 
         return $objectState;
     }
@@ -232,7 +255,9 @@ class Handler implements BaseObjectStateHandler
         $objectState = $this->objectStateMapper->createObjectStateFromInputStruct($input);
         $objectState->id = (int)$stateId;
 
+        $this->requireMainLanguage($objectState);
         $this->objectStateGateway->updateObjectState($objectState);
+        $this->saveExtraLanguages($objectState);
 
         return $this->load($objectState->id);
     }
@@ -280,6 +305,9 @@ class Handler implements BaseObjectStateHandler
         $objectState = $this->load($stateId);
 
         $this->objectStateGateway->deleteObjectState($objectState->id);
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->deleteObjectStateTranslations(ExtraLanguageGateway::OBJECT_STATE, $objectState->id);
+        }
 
         $remainingStates = $this->loadObjectStates($objectState->groupId);
         if (empty($remainingStates)) {
@@ -348,5 +376,36 @@ class Handler implements BaseObjectStateHandler
     public function getContentCount($stateId)
     {
         return $this->objectStateGateway->getContentCount($stateId);
+    }
+
+    /**
+     * @param ObjectState|Group $item
+     */
+    private function requireMainLanguage($item): void
+    {
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->requireMainLanguage(
+                'defaultLanguageCode',
+                $item instanceof Group ? 'object state group' : 'object state',
+                $item->defaultLanguage
+            );
+        }
+    }
+
+    /**
+     * Saves the translations in languages without a bit, which the gateway leaves out.
+     *
+     * @param ObjectState|Group $item
+     */
+    private function saveExtraLanguages($item): void
+    {
+        if ($this->extraLanguages !== null) {
+            $this->extraLanguages->saveObjectStateTranslations(
+                $item instanceof Group ? ExtraLanguageGateway::OBJECT_STATE_GROUP : ExtraLanguageGateway::OBJECT_STATE,
+                $item->id,
+                $item->name,
+                $item->description
+            );
+        }
     }
 }

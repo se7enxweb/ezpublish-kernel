@@ -21,6 +21,20 @@ services:
     ezpublish.persistence.legacy.url_alias.gateway:
         alias: ezpublish.persistence.legacy.url_alias.gateway.exception_conversion
 
+    # The URL aliases in languages beyond the 62 with a bit in the language masks
+    ezpublish.persistence.legacy.url_alias.extra_language_aliases.gateway:
+        class: eZ\Publish\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\Gateway\DoctrineDatabase
+        arguments:
+            - '@ezpublish.api.storage_engine.legacy.connection'
+
+    ezpublish.persistence.legacy.url_alias.extra_language_aliases:
+        class: eZ\Publish\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases
+        arguments:
+            - '@ezpublish.persistence.legacy.extra_languages_guard'
+            - '@ezpublish.persistence.legacy.language.extra_languages'
+            - '@ezpublish.persistence.legacy.url_alias.extra_language_aliases.gateway'
+            - '@ezpublish.persistence.legacy.url_alias.gateway'
+
     ezpublish.persistence.legacy.url_alias.mapper:
         class: "%ezpublish.persistence.legacy.url_alias.mapper.class%"
         arguments:
@@ -37,4 +51,5 @@ services:
             - "@ezpublish.persistence.legacy.content.gateway"
             - "@ezpublish.persistence.legacy.language.mask_generator"
             - "@ezpublish.spi.persistence.legacy.transactionhandler"
+            - '@ezpublish.persistence.legacy.url_alias.extra_language_aliases'
         lazy: true

@@ -7,6 +7,7 @@
 namespace eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
 
 use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
 use eZ\Publish\SPI\Persistence\Content\Type\Handler as ContentTypeHandler;
 use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler;
@@ -213,9 +214,13 @@ class Field extends SortClauseHandler
             $query->bindValue(1, null, PDO::PARAM_INT)
         );
 
-        for ($index = count($languageSettings['languages']) - 1, $multiplier = 2; $index >= 0; $index--, $multiplier *= 2) {
-            $languageId = $this->languageHandler
+        for ($index = count($languageSettings['languages']) - 1, $multiplier = 2; $index >= 0; --$index) {
+            $languageId = (int)$this->languageHandler
                 ->loadByLanguageCode($languageSettings['languages'][$index])->id;
+            // It has no bit that could be compared, and takes no place in the order of those that have one
+            if (LanguageSet::isExtraId($languageId)) {
+                continue;
+            }
 
             $addToLeftSide = $query->expr->bitAnd(
                 $query->expr->sub(
@@ -248,6 +253,7 @@ class Field extends SortClauseHandler
 
             $leftSide = $query->expr->add($leftSide, "($addToLeftSide)");
             $rightSide = $query->expr->add($rightSide, "($addToRightSide)");
+            $multiplier *= 2;
         }
 
         return $query->expr->lAnd(

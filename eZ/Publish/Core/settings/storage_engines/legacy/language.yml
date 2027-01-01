@@ -22,6 +22,18 @@ services:
     ezpublish.persistence.legacy.language.gateway:
         alias: ezpublish.persistence.legacy.language.gateway.exception_conversion
 
+    # The languages beyond the 62 with a bit in the language masks
+    ezpublish.persistence.legacy.language.extra_languages.gateway:
+        class: eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\Gateway\DoctrineDatabase
+        arguments:
+            - '@ezpublish.api.storage_engine.legacy.connection'
+
+    ezpublish.persistence.legacy.language.extra_languages:
+        class: eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\ExtraLanguages
+        arguments:
+            - '@ezpublish.persistence.legacy.extra_languages_guard'
+            - '@ezpublish.persistence.legacy.language.extra_languages.gateway'
+
     ezpublish.persistence.legacy.language.mapper:
         class: "%ezpublish.persistence.legacy.language.mapper.class%"
 
@@ -30,6 +42,7 @@ services:
         arguments:
             - "@ezpublish.persistence.legacy.language.gateway"
             - "@ezpublish.persistence.legacy.language.mapper"
+            - '@ezpublish.persistence.legacy.language.extra_languages'
 
     ezpublish.spi.persistence.legacy.language.handler.caching:
         class: "%ezpublish.spi.persistence.legacy.language.handler.caching.class%"

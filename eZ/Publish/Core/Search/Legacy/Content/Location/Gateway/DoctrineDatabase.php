@@ -6,6 +6,7 @@
  */
 namespace eZ\Publish\Core\Search\Legacy\Content\Location\Gateway;
 
+use eZ\Publish\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
 use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
 use eZ\Publish\Core\Search\Legacy\Content\Location\Gateway;
@@ -263,7 +264,8 @@ class DoctrineDatabase extends Gateway
         }
 
         foreach ($languageFilter['languages'] as $languageCode) {
-            $mask |= $this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $languageId = (int)$this->languageHandler->loadByLanguageCode($languageCode)->id;
+            $mask |= LanguageSet::isExtraId($languageId) ? 0 : $languageId;
         }
 
         return $mask;
