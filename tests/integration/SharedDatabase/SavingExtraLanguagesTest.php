@@ -202,11 +202,6 @@ final class SavingExtraLanguagesTest extends TestCase
         self::assertSame([[0, self::GSW], [1, self::GSW], [1, self::ITA]], $this->getTypeRows(1));
 
         $service->publishContentTypeDraft($service->loadContentTypeDraft(1));
-        // This line never keeps the bit for "always available" of a content type
-        $before[0]['language_mask'] &= ~1;
-        foreach ($namesBefore as $i => $name) {
-            $namesBefore[$i]['language_id'] &= ~1;
-        }
         $folder = $service->loadContentTypeByIdentifier('folder');
         self::assertSame('Cartella', $folder->getName('ita-IT'));
         self::assertSame('Ordner uf Schwiizerdütsch', $folder->getName('gsw-CH'));
@@ -230,6 +225,63 @@ final class SavingExtraLanguagesTest extends TestCase
         $service->deleteContentType($service->loadContentType($copy->id));
         self::assertSame([], $this->getTypeRows($copy->id));
         self::assertSame([[0, self::GSW], [0, self::ITA]], $this->getTypeRows(1));
+    }
+
+    /**
+     * Exponential marks the main language of every class, whatever the class says about its content. Content types that
+     * were saved before the platform knew this have no mark.
+     *
+     * @dataProvider provideContentTypes
+     */
+    public function testMainLanguageOfAContentTypeIsMarked(
+        int $mark,
+        int $isContentAlwaysAvailable
+    ): void {
+        $marked = ['eng-US' => 'Folder', 'always-available' => 'eng-US', 'gsw-CH' => 'Ordner uf Schwiizerdütsch'];
+        $names = $mark === 1 ? $marked : array_diff_key($marked, ['always-available' => true]);
+        $this->getConnection()->update(
+            'ezcontentclass',
+            [
+                'language_mask' => 2 | $mark,
+                'serialized_name_list' => serialize($names),
+                'always_available' => $isContentAlwaysAvailable,
+            ],
+            ['id' => 1, 'version' => 0]
+        );
+        $this->getConnection()->update('ezcontentclass_name', ['language_id' => 2 | $mark], ['contentclass_id' => 1]);
+
+        $service = $this->getRepository()->getContentTypeService();
+        $service->publishContentTypeDraft(
+            $service->createContentTypeDraft($service->loadContentTypeByIdentifier('folder'))
+        );
+
+        self::assertEquals(
+            [[
+                'language_mask' => 3,
+                'initial_language_id' => 2,
+                'serialized_name_list' => serialize($marked),
+                'always_available' => $isContentAlwaysAvailable,
+            ]],
+            $this->fetch(
+                'SELECT language_mask, initial_language_id, serialized_name_list, always_available FROM ezcontentclass'
+                . ' WHERE id = 1'
+            )
+        );
+        self::assertEquals(
+            [['language_id' => 3, 'name' => 'Folder']],
+            $this->fetch('SELECT language_id, name FROM ezcontentclass_name WHERE contentclass_id = 1')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function provideContentTypes(): iterable
+    {
+        yield 'of Exponential, content always available' => [1, 1];
+        yield 'of Exponential, content not always available' => [1, 0];
+        yield 'saved without the mark, content always available' => [0, 1];
+        yield 'saved without the mark, content not always available' => [0, 0];
     }
 
     public function testNamesOfFieldsAreKept(): void
