@@ -50,6 +50,28 @@ final class ExponentialDraftPublishingTest extends BaseContentServiceTest
         self::assertSame('Changed in the draft', (string)$content->getFieldValue('name', 'eng-US'));
     }
 
+    /**
+     * A box that is no longer ticked is an empty value. The draft still has the tick.
+     */
+    public function testFieldEmptiedAfterTheDraftWasMade(): void
+    {
+        $contentService = $this->getRepository()->getContentService();
+        $folder = $this->getRepository()->getContentTypeService()->loadContentTypeByIdentifier('folder');
+        $published = $this->createTranslatedContent($folder, 'name', ['show_children' => true]);
+        $draft = $this->createDraftOfOneTranslation($published, 'show_children', ['data_int' => 1]);
+
+        $update = $contentService->newContentUpdateStruct();
+        $update->setField('show_children', false, 'eng-US');
+        $newer = $contentService->createContentDraft($published->getVersionInfo()->getContentInfo());
+        $contentService->publishVersion($contentService->updateContent($newer->getVersionInfo(), $update)->getVersionInfo());
+
+        $content = $this->publish($draft);
+
+        self::assertSame('0', (string)$content->getFieldValue('show_children', 'eng-US'));
+        self::assertSame('0', (string)$content->getFieldValue('show_children', 'eng-GB'));
+        self::assertSame('Changed in the draft', (string)$content->getFieldValue('name', 'eng-GB'));
+    }
+
     public function testLanguageRemovedFromAnotherDraftStaysRemoved(): void
     {
         $published = $this->createMultipleLanguageContentVersion2();
